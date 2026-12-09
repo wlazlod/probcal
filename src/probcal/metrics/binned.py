@@ -275,9 +275,8 @@ def hosmer_lemeshow(
     """
     ddof = validate_nonneg_int(ddof, "ddof")
     y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
-    bs = bin_stats(y_arr, p_arr, w, n_bins, "mass", w2p=True)
+    bs = bin_stats(y_arr, p_arr, w, n_bins, "mass")
     s2, s2p = bs.w2_sum, bs.w2p_sum
-    assert s2p is not None
     denom = s2p * (1.0 - s2p / s2)
     ok = denom > 0
     stat = float(np.sum((bs.wy_sum[ok] - bs.wp_sum[ok]) ** 2 / denom[ok]))

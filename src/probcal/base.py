@@ -114,12 +114,6 @@ def shrink_interval(lo: float, hi: float, buffer_logit: float) -> tuple[float, f
     return lo_b, hi_b
 
 
-def validate_interval(lo: float, hi: float) -> None:
-    """``0 <= lo <= hi <= 1``."""
-    if not 0.0 <= lo <= hi <= 1.0:
-        raise ValueError(f"need 0 <= lo <= hi <= 1, got lo={lo}, hi={hi}")
-
-
 def prepare_interval(lo: float, hi: float, space: str, buffer_logit: float) -> tuple[float, float]:
     """The shared ``interval_inverse`` preamble: validate, then buffer ``[lo, hi]``.
 
@@ -131,7 +125,8 @@ def prepare_interval(lo: float, hi: float, space: str, buffer_logit: float) -> t
     UnattainableTargetError
         If the buffer empties the interval.
     """
-    validate_interval(lo, hi)
+    if not 0.0 <= lo <= hi <= 1.0:
+        raise ValueError(f"need 0 <= lo <= hi <= 1, got lo={lo}, hi={hi}")
     validate_space(space)
     return shrink_interval(lo, hi, buffer_logit)
 

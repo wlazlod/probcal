@@ -202,6 +202,23 @@ def test_reliability_smooth_is_nan_in_data_gaps(bins: int | None) -> None:
     assert np.all(curve.event_rate[ok] <= curve.ci_high[ok])
 
 
+@pytest.mark.parametrize(
+    ("y", "p"),
+    [
+        (
+            np.random.default_rng(5).binomial(1, 0.6, 5000).astype(float),
+            np.random.default_rng(6).uniform(0.20, 0.22, 5000),
+        ),
+        (np.array([0.0, 1.0]), np.array([0.2, 0.7])),
+    ],
+)
+def test_reliability_smooth_kernel_wider_than_lattice(y: np.ndarray, p: np.ndarray) -> None:
+    # Regression: mode="same" returned len(taps) > len(lattice) values and the
+    # curve interpolation raised "fp and xp are not of the same length".
+    curve = reliability_smooth(y, p, n_boot=5)
+    assert np.isfinite(curve.event_rate).any()
+
+
 def _old_belt(y: np.ndarray, p: np.ndarray) -> tuple[int, float]:
     """0.3.x degree selection and p-value (uncentred design)."""
     from probcal._math import chi2_sf, irls_logistic

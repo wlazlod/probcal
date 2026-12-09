@@ -294,15 +294,6 @@ def _group_rows(by: object, n: int) -> tuple[tuple[str, ...], list[np.ndarray]]:
     if len(keys) != n:
         raise ValueError(f"by must have the same length as y ({n}), got {len(keys)}")
     names, inv = np.unique(keys, return_inverse=True)
-    if not (isinstance(by, np.ndarray) and by.dtype != object):  # only these can mix types
-        is_str = [isinstance(v, str) for v in by]  # type: ignore[attr-defined]
-        n_str = np.bincount(inv, weights=is_str, minlength=len(names))
-        mixed = (n_str > 0) & (n_str < np.bincount(inv, minlength=len(names)))
-        if mixed.any():
-            raise ValueError(
-                f"by: group {str(names[mixed][0])!r} mixes string and non-string labels; "
-                "convert the labels to one type first"
-            )
     return tuple(names.tolist()), [np.flatnonzero(inv == j) for j in range(len(names))]
 
 

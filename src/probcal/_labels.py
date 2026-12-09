@@ -43,6 +43,10 @@ def grade_keys(grade: object, *, name: str = "grade") -> np.ndarray:
     list or tuple is read as an object array, so a mixed list such as
     ``[1.0, "A"]`` keys as ``["1", "A"]`` rather than being coerced to
     strings first; typed arrays key each distinct value once.
+
+    Raises ``ValueError`` when one input mixes a string label with a
+    non-string label of the same key (``"1"`` next to ``1`` or ``1.0``):
+    they would otherwise silently merge into one group.
     """
     if isinstance(grade, (list, tuple)):
         arr = np.empty(len(grade), dtype=object)
@@ -54,7 +58,23 @@ def grade_keys(grade: object, *, name: str = "grade") -> np.ndarray:
     if arr.dtype.kind == "U":
         return arr.astype(str)
     if arr.dtype.kind == "O":
-        return np.array([grade_key(x) for x in arr.tolist()], dtype=str)
+        items = arr.tolist()
+        keys = np.array([grade_key(x) for x in items], dtype=str)
+        _reject_mixed_types(items, keys, name)
+        return keys
     uniq, inverse = np.unique(arr, return_inverse=True)
     keys = np.array([grade_key(x) for x in uniq.tolist()], dtype=str)
     return keys[inverse.reshape(-1)]
+
+
+def _reject_mixed_types(items: list, keys: np.ndarray, name: str) -> None:
+    """Raise if a string and a non-string label in ``items`` share a key."""
+    is_str = np.array([isinstance(x, str) for x in items], dtype=bool)
+    if not is_str.any() or is_str.all():
+        return
+    clash = set(keys[is_str].tolist()) & set(keys[~is_str].tolist())
+    if clash:
+        raise ValueError(
+            f"{name}: group {min(clash)!r} mixes string and non-string labels; "
+            "convert the labels to one type first"
+        )

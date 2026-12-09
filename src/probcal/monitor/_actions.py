@@ -12,14 +12,15 @@ import numpy as np
 from .._math import expit, jeffreys_ppf
 from .._registry import load, register
 from .._serialize import JsonIO, check_payload, envelope
-from .._validation import validate_level, validate_ypw
+from .._validation import renamed_kwargs, validate_level, validate_ypw
 from ..base import constructor_params
 from ..offset import LogitOffset
 from ._monitor import CalibrationMonitor, MonitorReport
 
 
+@renamed_kwargs(level="confidence")
 def moc_offset(
-    monitor_or_report: "CalibrationMonitor | MonitorReport", *, level: float | None = None
+    monitor_or_report: "CalibrationMonitor | MonitorReport", *, confidence: float | None = None
 ) -> LogitOffset:
     """Margin-of-conservatism offset from a monitor's confidence sequence.
 
@@ -37,12 +38,12 @@ def moc_offset(
 
     Two ways to get ``hi``:
 
-    - ``level=None`` (default): take ``hi`` from ``steps[-1].delta_ci``
+    - ``confidence=None`` (default): take ``hi`` from ``steps[-1].delta_ci``
       as-is, at the monitor's own ``alpha``.
-    - ``level`` given: recompute the surviving grid nulls at that
+    - ``confidence`` given: recompute the surviving grid nulls at that
       confidence level directly from the monitor's own running
       confidence-sequence state (the nulls whose running maximum log-e
-      stays below ``-log(1 - level)``) and take their max. This needs the
+      stays below ``-log(1 - confidence)``) and take their max. This needs the
       live monitor object, not a frozen
       :class:`~probcal.monitor.MonitorReport` snapshot, so it raises
       ``TypeError`` for a report.
@@ -60,7 +61,7 @@ def moc_offset(
     ----------
     monitor_or_report : CalibrationMonitor or MonitorReport
         The monitor (or its report) to read the confidence sequence from.
-    level : float or None, keyword-only
+    confidence : float or None, keyword-only
         Confidence level in ``(0, 1)`` to recompute the surviving grid
         nulls at; ``None`` (default) uses the last step's ``delta_ci`` at
         the monitor's own ``alpha``. Requires a ``CalibrationMonitor``.
@@ -77,7 +78,7 @@ def moc_offset(
         If no batches have been processed yet, or the surviving grid-null
         set is empty (every null rejected) -- widen ``delta_ci_grid``.
     TypeError
-        If ``level`` is given but ``monitor_or_report`` is a
+        If ``confidence`` is given but ``monitor_or_report`` is a
         ``MonitorReport`` rather than a live ``CalibrationMonitor``.
 
     Examples
@@ -109,7 +110,7 @@ def moc_offset(
     if not steps:
         raise ValueError("moc_offset: no batches have been processed yet")
 
-    if level is None:
+    if confidence is None:
         delta_ci = steps[-1].delta_ci
         if delta_ci is None:
             raise ValueError(
@@ -120,14 +121,14 @@ def moc_offset(
     else:
         if mon is None:
             raise TypeError(
-                "moc_offset: level requires a live CalibrationMonitor -- recomputing "
+                "moc_offset: confidence requires a live CalibrationMonitor -- recomputing "
                 "the surviving grid nulls at a new confidence level reads the "
                 "monitor's running confidence-sequence state, which a MonitorReport "
                 "(a frozen snapshot) does not retain; pass the monitor itself, or "
-                "omit level to use its last step's delta_ci as-is"
+                "omit confidence to use its last step's delta_ci as-is"
             )
-        validate_level(level, "level")
-        surviving = mon._cs.surviving(-np.log(1.0 - level))
+        validate_level(confidence, "confidence")
+        surviving = mon._cs.surviving(-np.log(1.0 - confidence))
         if surviving.size == 0:
             raise ValueError("moc_offset: no grid nulls survive at this level; widen delta_ci_grid")
         hi = float(surviving.max())
@@ -136,17 +137,18 @@ def moc_offset(
     return LogitOffset(delta=hi).fit(batch_p)
 
 
+@renamed_kwargs(level="confidence")
 def moc_offset_from_counts(
     y: object,
     p: object,
     *,
-    level: float = 0.9,
+    confidence: float = 0.9,
     sample_weight: object = None,
 ) -> LogitOffset:
     """Margin-of-conservatism offset from raw event counts (mode B, no monitor).
 
     The Jeffreys posterior upper bound on the observed event rate,
-    ``q = beta_ppf(level, k + 0.5, n - k + 0.5)`` with the Kish effective
+    ``q = beta_ppf(confidence, k + 0.5, n - k + 0.5)`` with the Kish effective
     counts ``n = sum(w)^2 / sum(w^2)`` and ``k = n * sum(w * y) / sum(w)``
     (unit weights give the raw counts; rescaling every weight by a constant
     leaves ``q`` unchanged) -- the same one-sided Jeffreys quantile
@@ -163,7 +165,7 @@ def moc_offset_from_counts(
         allowed.
     p : array_like
         Predicted probabilities in ``[0, 1]`` to be re-anchored.
-    level : float, keyword-only
+    confidence : float, keyword-only
         Confidence level in ``(0, 1)`` for the Jeffreys upper quantile.
     sample_weight : array_like or None, keyword-only
         Optional positive weights, same length as ``y``.
@@ -177,7 +179,7 @@ def moc_offset_from_counts(
     Raises
     ------
     ValueError
-        If ``y``/``p`` are invalid, or ``level`` is not in ``(0, 1)``.
+        If ``y``/``p`` are invalid, or ``confidence`` is not in ``(0, 1)``.
 
     Examples
     --------
@@ -185,19 +187,19 @@ def moc_offset_from_counts(
     >>> from probcal.monitor import moc_offset_from_counts
     >>> y = np.array([0.0] * 970 + [1.0] * 30)
     >>> p = np.full(1000, 0.02)
-    >>> off = moc_offset_from_counts(y, p, level=0.9)
+    >>> off = moc_offset_from_counts(y, p, confidence=0.9)
     >>> off.post_mean_ > 0.03
     True
     """
     # Zero-event (or all-event) portfolios are the use case: one class is fine.
     y_arr, p_arr, w_arr = validate_ypw(y, p, sample_weight, require_both_classes=False)
-    validate_level(level, "level")
+    validate_level(confidence, "confidence")
     # Kish effective counts: events and trials scaled by the same factor
     # (unit weights come back bit-identical: the factor is exactly 1.0).
     w_eff = w_arr * (float(w_arr.sum()) / float(np.dot(w_arr, w_arr)))
     k = float(np.sum(w_eff * y_arr))
     n = float(np.sum(w_eff))
-    q = jeffreys_ppf(level, k, n)
+    q = jeffreys_ppf(confidence, k, n)
     return LogitOffset(target_mean=q).fit(p_arr, sample_weight=w_arr)
 
 

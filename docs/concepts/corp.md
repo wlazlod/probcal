@@ -75,7 +75,7 @@ step, in two flavors:
   to read against the *fit itself*: it answers how precisely the fitted curve is pinned
   down, independent of whether it happens to sit on the diagonal.
 
-Both bands are built the same way (`_corp.corp_bands`): resample `n_resamples` times, refit
+Both bands are built the same way (`_corp.corp_bands`): resample `n_boot` times, refit
 PAV on a shared 201-point grid spanning the 0.5th to 99.5th percentile of `p`
 (`_steps.eval_step(lo, level, grid)` evaluates the right-continuous step fit at arbitrary
 grid points), and take the pointwise central `confidence` quantile interval across resamples

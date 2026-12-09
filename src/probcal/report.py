@@ -20,8 +20,8 @@ section renders at least one figure from ``y``/``p`` alone); the
 
 Determinism: every resampling site (``metrics.evaluate``,
 ``curves.corp_reliability``, ``curves.reliability_smooth``) is driven by
-the single ``seed`` keyword, and ``n_boot`` sizes all of them at once — the
-report is bit-reproducible given the same inputs and ``seed``, apart from
+the single ``random_state`` keyword, and ``n_boot`` sizes all of them at once —
+the report is bit-reproducible given the same inputs and ``random_state``, apart from
 the one ``Generated ... UTC`` timestamp line.
 """
 
@@ -41,7 +41,7 @@ from . import __version__
 from ._labels import is_masterscale
 from ._results import _format_cell, _ResultBase
 from ._serialize import data_fingerprint
-from ._validation import validate_choice, validate_ypw
+from ._validation import renamed_kwargs, validate_choice, validate_ypw
 from .curves import corp_reliability, reliability_binned, reliability_smooth
 from .metrics import (
     evaluate,
@@ -212,10 +212,10 @@ def _section_reliability(
     corp: Any,
     *,
     n_boot: int,
-    seed: int,
+    random_state: int,
     sink: _FigureSink,
 ) -> str:
-    kernel = reliability_smooth(y_arr, p_arr, n_boot=n_boot, random_state=seed)
+    kernel = reliability_smooth(y_arr, p_arr, n_boot=n_boot, random_state=random_state)
     binned = reliability_binned(y_arr, p_arr)
 
     def draw_corp() -> Any:
@@ -378,6 +378,7 @@ def _section_appendix(fmt: str, calibrator: Any) -> str:
 # --------------------------------------------------------------------- public API
 
 
+@renamed_kwargs(seed="random_state")
 def validation_report(
     y: object,
     p: object,
@@ -390,7 +391,7 @@ def validation_report(
     path: "str | os.PathLike[str] | None" = None,
     format: str = "html",
     n_boot: int = 200,
-    seed: int = 42,
+    random_state: int = 42,
 ) -> str:
     """Self-contained validation report: reliability, metrics, grades, monitoring.
 
@@ -444,9 +445,9 @@ def validation_report(
         report (``metrics.evaluate``, ``curves.corp_reliability``,
         ``curves.reliability_smooth``) — one knob to keep the whole report
         fast (small ``n_boot``) or tighter (large ``n_boot``).
-    seed : int, keyword-only
+    random_state : int, keyword-only
         RNG seed shared by the same resampling sites; the report is
-        bit-reproducible given the same inputs and ``seed`` apart from its
+        bit-reproducible given the same inputs and ``random_state`` apart from its
         one ``Generated ... UTC`` timestamp line.
 
     Returns
@@ -496,20 +497,22 @@ def validation_report(
         fp_pairs.append(("masterscale", grades.fingerprint()))  # type: ignore[attr-defined]
     fingerprints = _kv(format, fp_pairs)
 
-    corp = corp_reliability(y_arr, p_arr, n_resamples=n_boot, random_state=seed)
+    corp = corp_reliability(y_arr, p_arr, n_boot=n_boot, random_state=random_state)
     # With by=, the grouped run's pooled report *is* the plain report (same
     # data and seed), so the pooled bootstrap runs once.
     grouped = None
     if by is not None:
-        grouped = evaluate(y_arr, p_arr, n_boot=n_boot, random_state=seed, by=by)
+        grouped = evaluate(y_arr, p_arr, n_boot=n_boot, random_state=random_state, by=by)
     sections = [
         _section_header(format, y_arr, p_arr),
-        _section_reliability(format, y_arr, p_arr, corp, n_boot=n_boot, seed=seed, sink=sink),
+        _section_reliability(
+            format, y_arr, p_arr, corp, n_boot=n_boot, random_state=random_state, sink=sink
+        ),
         _section_evaluate(
             format,
             grouped.pooled
             if grouped is not None
-            else evaluate(y_arr, p_arr, n_boot=n_boot, random_state=seed),
+            else evaluate(y_arr, p_arr, n_boot=n_boot, random_state=random_state),
         ),
         _section_corp_decomposition(format, corp),
     ]

@@ -396,7 +396,7 @@ print(pt.interpret())
 code("""\
 from probcal.monitor import moc_offset_from_counts
 
-moc = moc_offset_from_counts(y_test, p_test, level=0.9)
+moc = moc_offset_from_counts(y_test, p_test, confidence=0.9)
 chain_moc = Chain([cal, moc])  # calibration first, MoC offset second
 
 print(f"calibrated mean PD:   {p_test.mean():.4%}")

@@ -260,8 +260,8 @@ def _batches():
 def test_monitor_update_masterscale_equivalence_and_fingerprint() -> None:
     a, b = CalibrationMonitor(alpha=0.05), CalibrationMonitor(alpha=0.05)
     for k, (y, p) in enumerate(_batches()):
-        sa = a.update(y, p, grade=MS, label=f"b{k}")
-        sb = b.update(y, p, grade=MS.assign(p), label=f"b{k}")
+        sa = a.update(y, p, grades=MS, label=f"b{k}")
+        sb = b.update(y, p, grades=MS.assign(p), label=f"b{k}")
         assert sa.e_global == sb.e_global and sa.e_grades == sb.e_grades
         assert sa.grade_delta_ci == sb.grade_delta_ci
     assert a.masterscale_fingerprint_ == MS.fingerprint()
@@ -282,7 +282,7 @@ def test_validation_report_with_masterscale(tmp_path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
     cal = BetaCalibrator().fit(PORT.scores, PORT.y)
     p = cal.predict_proba(P_TEST.scores)
-    html = validation_report(P_TEST.y, p, grades=MS, n_boot=20, seed=1)
+    html = validation_report(P_TEST.y, p, grades=MS, n_boot=20, random_state=1)
     assert MS.fingerprint() in html
     assert "masterscale" in html
     assert "Grade table" in html
@@ -290,9 +290,9 @@ def test_validation_report_with_masterscale(tmp_path, monkeypatch) -> None:
     assert f"{int(tab.n[0])}" in html
     assert "ordered best to worst by the masterscale" in html
     md = validation_report(
-        P_TEST.y, p, grades=MS, n_boot=20, seed=1, format="markdown", path=tmp_path / "r.md"
+        P_TEST.y, p, grades=MS, n_boot=20, random_state=1, format="markdown", path=tmp_path / "r.md"
     )
     assert MS.fingerprint() in md and "Grade table" in md
     # A label array keeps today's wording.
-    html_labels = validation_report(P_TEST.y, p, grades=MS.assign(p), n_boot=20, seed=1)
+    html_labels = validation_report(P_TEST.y, p, grades=MS.assign(p), n_boot=20, random_state=1)
     assert "by mean predicted probability" in html_labels and "Grade table" not in html_labels

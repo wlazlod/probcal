@@ -114,12 +114,12 @@ def test_persistence_reproduces_trajectory_bit_for_bit(tmp_path) -> None:
 
     batches = [grade_batch(k) for k in range(5)]
     mon = CalibrationMonitor(grades=("A", "B"))
-    direct = [mon.update(y, p, grade=g, label=f"m{k}") for k, (y, p, g) in enumerate(batches)]
+    direct = [mon.update(y, p, grades=g, label=f"m{k}") for k, (y, p, g) in enumerate(batches)]
 
     resumed = []
     mon2 = CalibrationMonitor(grades=("A", "B"))
     for k, (y, p, g) in enumerate(batches):
-        resumed.append(mon2.update(y, p, grade=g, label=f"m{k}"))
+        resumed.append(mon2.update(y, p, grades=g, label=f"m{k}"))
         path = tmp_path / f"state{k}.json"
         mon2.to_json(path)
         mon2 = CalibrationMonitor.from_json(path)
@@ -187,10 +187,10 @@ def test_constant_weights_reduce_to_the_unweighted_monitor() -> None:
     for k in range(6):
         y, p = _small_batch(shift=0.5 if k >= 3 else 0.0, seed=k)
         g = np.array(["A", "B", "C"])[np.arange(len(p)) % 3]
-        a = plain.update(y, p, grade=g, label=f"b{k}")
+        a = plain.update(y, p, grades=g, label=f"b{k}")
         with warnings.catch_warnings():
             warnings.simplefilter("error")
-            b = weighted.update(y, p, sample_weight=np.full(len(p), 1e4), grade=g, label=f"b{k}")
+            b = weighted.update(y, p, sample_weight=np.full(len(p), 1e4), grades=g, label=f"b{k}")
         assert replace(b, n_events=a.n_events) == a  # n_events is the weighted count
 
 
@@ -321,7 +321,7 @@ def test_edge_grids_and_min_history_zero_are_accepted() -> None:
     [
         ([0.0, 2.0], [0.1, 0.2], {}, "0, 1"),
         ([], [], {}, "must not be empty"),  # used to surface as an IndexError
-        ([0.0, 1.0], [0.1, 0.2], {"grade": ["A", "Z"]}, "not in the declared grades"),
+        ([0.0, 1.0], [0.1, 0.2], {"grades": ["A", "Z"]}, "not in the declared grades"),
     ],
 )
 def test_update_validation_leaves_no_step(y, p, kwargs, match) -> None:

@@ -16,6 +16,7 @@ from .._registry import register
 from .._results import _ResultBase, _to_frame
 from .._serialize import JsonIO, check_payload, decode_value, encode_value, envelope
 from .._validation import (
+    renamed_kwargs,
     validate_level,
     validate_nonneg_int,
     validate_positive_int,
@@ -183,11 +184,11 @@ class CalibrationMonitor(JsonIO):
         the per-grade component (the equal-weight average of one offset
         e-process per declared grade) is part of the global mixture from
         the first batch on — a grade without data yet contributes ``e = 1``
-        — and a ``grade`` array carrying a label outside this universe
-        raises ``ValueError``. When ``None``, per-grade e-processes and
+        — and a per-row ``grades`` array passed to :meth:`update` carrying a
+        label outside this universe raises ``ValueError``. When ``None``, per-grade e-processes and
         confidence sequences are still tracked and reported for every label
         seen, but they are **not** part of the global mixture (a warning
-        says so the first time a ``grade`` array is passed). Labels are
+        says so the first time a per-row ``grades`` array is passed). Labels are
         compared through one normalization: ``1``, ``1.0`` and
         ``np.int64(1)`` are the same grade ``"1"``.
     mixture_grid : tuple of float
@@ -432,7 +433,7 @@ class CalibrationMonitor(JsonIO):
         else:
             g_arr = grade_keys(grade)
         if len(g_arr) != len(p_arr):
-            raise ValueError("grade and p must have equal length")
+            raise ValueError("grades and p must have equal length")
         universe = self._grade_universe
         if universe is not None:
             unknown = sorted(set(np.unique(g_arr).tolist()) - set(universe))
@@ -450,17 +451,18 @@ class CalibrationMonitor(JsonIO):
                 "anytime validity). Declare the universe up front, e.g. "
                 "CalibrationMonitor(grades=masterscale.names), to include them.",
                 UserWarning,
-                stacklevel=3,
+                stacklevel=4,  # _grade_array <- update <- renamed_kwargs wrapper <- caller
             )
             self._warned_grades = True
         return g_arr
 
+    @renamed_kwargs(grade="grades")
     def update(
         self,
         y: object,
         p: object,
         sample_weight: object = None,
-        grade: object = None,
+        grades: object = None,
         label: str | None = None,
     ) -> MonitorStep:
         """Process one matured batch (arrival order is the process order).
@@ -482,11 +484,12 @@ class CalibrationMonitor(JsonIO):
             equivalent to none; skewed weights reduce power (an
             observation never counts as more than one observation's
             evidence). The plug-ins are fitted with the same exponents.
-        grade : array_like, Masterscale, or None
+        grades : array_like, Masterscale, or None
             Optional per-observation grade labels, or a
             :class:`probcal.Masterscale` that assigns them from ``p``;
             either advances the per-grade offset processes (part of the
-            global alarm only when ``grades`` was declared). The first
+            global alarm only when the monitor's grade universe was declared
+            at construction). The first
             masterscale seen is recorded as ``masterscale_fingerprint_`` and
             serialized once the batch is accepted; a different one later
             raises.
@@ -502,12 +505,12 @@ class CalibrationMonitor(JsonIO):
         ------
         ValueError
             On an empty batch, mismatched lengths, invalid values, or a
-            grade label outside the declared ``grades``.
+            grade label outside the grade universe declared at construction.
         """
         # One-class batches are legal: a quiet month can mature with zero events.
         y_arr, p_arr, w_arr = validate_ypw(y, p, sample_weight, require_both_classes=False)
         self._pending_fingerprint = None
-        g_arr = self._grade_array(grade, p_arr) if grade is not None else None
+        g_arr = self._grade_array(grades, p_arr) if grades is not None else None
         z = logit(p_arr)
 
         # Predictable plug-ins: strictly past data only.

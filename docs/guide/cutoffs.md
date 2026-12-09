@@ -109,7 +109,7 @@ fingerprint, policy fixed, mapping versioned ([Auditability](auditability.md)).
 
 The same object feeds the scorecard translation (`cs.masterscale(ms)`, see
 [optbinning scorecards](optbinning.md)), the monitor
-(`CalibrationMonitor(grades=ms.names).update(y, p, grade=ms)`), the report
+(`CalibrationMonitor(grades=ms.names).update(y, p, grades=ms)`), the report
 (`validation_report(y, p, grades=ms)`), and treecf
 (`Target.bands(ms.bands, space="calibrated", calibrator=cal)`).
 

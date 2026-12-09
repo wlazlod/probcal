@@ -78,8 +78,8 @@ def test_consistency_bands_are_seeded_and_contain_identity_mostly():
     from probcal.curves import corp_reliability
 
     y, p = _calibrated(3000)
-    r1 = corp_reliability(y, p, bands="consistency", n_resamples=50, random_state=3)
-    r2 = corp_reliability(y, p, bands="consistency", n_resamples=50, random_state=3)
+    r1 = corp_reliability(y, p, bands="consistency", n_boot=50, random_state=3)
+    r2 = corp_reliability(y, p, bands="consistency", n_boot=50, random_state=3)
     np.testing.assert_array_equal(r1.band_low, r2.band_low)
     assert r1.bands == "consistency" and r1.level == 0.9
     assert len(r1.band_grid) == len(r1.band_low) == len(r1.band_high)
@@ -93,7 +93,7 @@ def test_confidence_bands_bracket_the_fit():
     from probcal.curves import corp_reliability
 
     y, p = _calibrated(3000)
-    r = corp_reliability(y, p, bands="confidence", n_resamples=50, random_state=5)
+    r = corp_reliability(y, p, bands="confidence", n_boot=50, random_state=5)
     fit = eval_step(r.block_lo, r.block_level, r.band_grid)
     assert np.mean((fit >= r.band_low - 1e-12) & (fit <= r.band_high + 1e-12)) > 0.9
 
@@ -102,4 +102,4 @@ def test_corp_zero_resamples_skips_bands():
     from probcal.curves import corp_reliability
 
     y, p = _calibrated(300)
-    assert corp_reliability(y, p, n_resamples=0).band_grid.size == 0
+    assert corp_reliability(y, p, n_boot=0).band_grid.size == 0

@@ -51,7 +51,7 @@ def grade_cs_coverage(runs: int = 100, shift_a: float = 0.6, shift_b: float = 0.
         step = None
         for k in range(6):
             y, p, g = _grade_batch(n=1500, shift_a=shift_a, shift_b=shift_b, seed=1000 * r + k)
-            step = mon.update(y, p, grade=g, label=f"m{k}")
+            step = mon.update(y, p, grades=g, label=f"m{k}")
         lo_a, hi_a = step.grade_delta_ci["A"]
         lo_b, hi_b = step.grade_delta_ci["B"]
         hits_a += lo_a <= shift_a <= hi_a

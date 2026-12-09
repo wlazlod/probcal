@@ -44,7 +44,7 @@ def test_two_grade_drift_confidence_sequence_coverage() -> None:
         step = None
         for k in range(6):
             y, p, g = _grade_batch(n=1500, shift_a=0.6, shift_b=0.0, seed=1000 * r + k)
-            step = mon.update(y, p, grade=g, label=f"m{k}")
+            step = mon.update(y, p, grades=g, label=f"m{k}")
         lo_a, hi_a = step.grade_delta_ci["A"]
         lo_b, hi_b = step.grade_delta_ci["B"]
         hits_a += lo_a <= 0.6 <= hi_a
@@ -59,7 +59,7 @@ def test_declared_grades_drive_the_alarm_on_single_grade_drift() -> None:
         y_a, p_a = _batch(n=1000, shift=1.2, seed=200 + k)
         y_b, p_b = _batch(n=1000, shift=0.0, seed=300 + k)
         g = np.array(["A"] * 1000 + ["B"] * 1000)
-        step = mon.update(np.concatenate([y_a, y_b]), np.concatenate([p_a, p_b]), grade=g)
+        step = mon.update(np.concatenate([y_a, y_b]), np.concatenate([p_a, p_b]), grades=g)
     assert step.alarm
     assert step.e_grades["A"] > step.e_grades["B"]
     assert "A" in mon.report().grade_table
@@ -71,7 +71,7 @@ def test_declared_grades_are_in_the_mixture_from_the_first_batch() -> None:
     for k in range(5):
         y, p = _batch(seed=40 + k)
         labels = ("A", "B", "C") if k >= 2 else ("A", "B")  # C appears mid-stream
-        step = mon.update(y, p, grade=_grades(len(p), labels), label=f"m{k}")
+        step = mon.update(y, p, grades=_grades(len(p), labels), label=f"m{k}")
         assert set(step.e_grades) == {"A", "B", "C"}
         if k < 2:
             assert step.e_grades["C"] == 1.0  # no data yet: e = 1, weight fixed
@@ -87,7 +87,7 @@ def test_undeclared_grades_do_not_enter_the_global_mixture() -> None:
         for k in range(5):
             y, p = _batch(seed=10 + k)
             a = plain.update(y, p, label=f"m{k}")
-            b = graded.update(y, p, grade=_grades(len(p)) if k >= 2 else None, label=f"m{k}")
+            b = graded.update(y, p, grades=_grades(len(p)) if k >= 2 else None, label=f"m{k}")
             assert a.e_global == b.e_global
             assert a.alarm == b.alarm
     assert set(graded.steps_[-1].e_grades) == {"A", "B"}  # still tracked and reported
@@ -97,11 +97,11 @@ def test_undeclared_grade_warning_fires_once_and_survives_persistence() -> None:
     mon = CalibrationMonitor()
     y, p = _batch(seed=3)
     with pytest.warns(UserWarning, match="grades=None"):
-        mon.update(y, p, grade=_grades(len(p)))
+        mon.update(y, p, grades=_grades(len(p)))
     mon2 = CalibrationMonitor.from_dict(mon.to_dict())
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        mon2.update(y, p, grade=_grades(len(p)))
+        mon2.update(y, p, grades=_grades(len(p)))
 
 
 # ---------------------------------------------------------------- grade keys
@@ -136,18 +136,18 @@ def test_int_and_float_grade_labels_share_one_process() -> None:
     mon = CalibrationMonitor(grades=(1, 2))
     y, p = _batch(seed=80)
     g_int = (np.arange(len(p)) % 2) + 1
-    mon.update(y, p, grade=g_int)
-    step = mon.update(y, p, grade=g_int.astype(float))  # 1.0 is grade "1"
+    mon.update(y, p, grades=g_int)
+    step = mon.update(y, p, grades=g_int.astype(float))  # 1.0 is grade "1"
     assert set(step.e_grades) == {"1", "2"}
     assert set(step.grade_delta_ci) == {"1", "2"}
 
 
 def test_mixed_and_float32_declared_grades_accept_their_own_labels() -> None:
     mon = CalibrationMonitor(grades=(1.0, "A"))
-    mon.update([0.0, 1.0], [0.1, 0.2], grade=[1.0, "A"])
+    mon.update([0.0, 1.0], [0.1, 0.2], grades=[1.0, "A"])
     g32 = np.array([0.1, 0.2], dtype=np.float32)
     mon = CalibrationMonitor(grades=tuple(g32))
-    mon.update([0.0, 1.0], [0.1, 0.2], grade=g32)
+    mon.update([0.0, 1.0], [0.1, 0.2], grades=g32)
     assert set(mon.steps_[-1].e_grades) == {grade_key(x) for x in g32}
 
 
@@ -168,18 +168,18 @@ def test_masterscale_fingerprint_recorded_only_for_accepted_batches() -> None:
     mon = CalibrationMonitor(grades=("Z",))
     y, p = _batch(n=300, seed=60)
     with pytest.raises(ValueError, match="not in the declared grades"):
-        mon.update(y, p, grade=_Scale("a" * 64))
+        mon.update(y, p, grades=_Scale("a" * 64))
     assert mon.masterscale_fingerprint_ is None
     assert mon.steps_ == []
 
     mon = CalibrationMonitor(grades=("G1", "G2"))
     with pytest.raises(ValueError, match="equal length"):
-        mon.update(y, p[:-1], grade=_Scale("a" * 64))
+        mon.update(y, p[:-1], grades=_Scale("a" * 64))
     assert mon.masterscale_fingerprint_ is None
-    mon.update(y, p, grade=_Scale("b" * 64))
+    mon.update(y, p, grades=_Scale("b" * 64))
     assert mon.masterscale_fingerprint_ == "b" * 64
     with pytest.raises(ValueError, match="different masterscale"):
-        mon.update(y, p, grade=_Scale("c" * 64))
+        mon.update(y, p, grades=_Scale("c" * 64))
     assert mon.masterscale_fingerprint_ == "b" * 64
 
 
@@ -193,7 +193,7 @@ def test_float_like_string_labels_round_trip_unchanged() -> None:
         warnings.simplefilter("ignore")
         for k in range(3):
             y, p = _batch(n=300, seed=10 + k)
-            mon.update(y, p, grade=labels[np.arange(len(p)) % 2])
+            mon.update(y, p, grades=labels[np.arange(len(p)) % 2])
     loaded = CalibrationMonitor.from_json(mon.to_json())
     assert set(loaded.steps_[-1].e_grades) == {"1.0", "2.0"}
     assert loaded.steps_ == mon.steps_
@@ -201,4 +201,4 @@ def test_float_like_string_labels_round_trip_unchanged() -> None:
     g = labels[np.arange(len(p)) % 2]
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        assert loaded.update(y, p, grade=g) == mon.update(y, p, grade=g)
+        assert loaded.update(y, p, grades=g) == mon.update(y, p, grades=g)

@@ -366,7 +366,11 @@ class counts. That fixes the event rate at its observed value, and the interval 
 *conditional* on it. For metrics that move with the event rate (the Brier score, log loss,
 the calibration intercept) the event-count fluctuation is a large part of the sampling
 variance, often the dominant part on low-event-rate data, so the stratified interval is
-narrower and badly under-covers the unconditional sampling variation. It remains available
+narrower and badly under-covers the unconditional sampling variation. In a seeded simulation
+(`docs/scripts/bootstrap_coverage_sim.py`: n=400 calibrated forecasts with p ~ Beta(1.2, 12),
+~9% events, 300 replications, `n_boot=300`) the stratified 95% intervals for the Brier score,
+calibration intercept and log loss covered the true value 34%, 41% and 54% of the time; the
+plain bootstrap's covered 94%, 95% and 92%. It remains available
 for the conditional question ("how uncertain is this metric given the observed number of
 defaults?") and keeps every replicate two-class on very rare-event data, but it is not the
 interval for "how different could this metric be on another sample of this portfolio".

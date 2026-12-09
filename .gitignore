@@ -10,3 +10,10 @@ site/
 .superpowers/
 .claude/
 .plan/
+# Files the docs snippets write when run by hand from the repo root
+# (tests/test_docs_snippets.py runs them in a temp dir)
+/calibrator.json
+/masterscale.json
+/scorecard-calibration.json
+/monitor-state.json
+/beta.json

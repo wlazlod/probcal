@@ -23,8 +23,10 @@ Apart from the items below, results and payloads are bit-identical to 0.4.1.
 
 - **`metrics.evaluate` defaults to `stratify=False`.** A stratified bootstrap fixes the class
   counts, so its intervals for event-rate-dependent metrics (Brier score, log loss, calibration
-  intercept) are conditional on the observed event rate. In a simulation (n=400, ~9% events)
-  their 95% intervals covered the truth 21–47% of the time, against 94–96% for the plain
+  intercept) are conditional on the observed event rate. In a seeded simulation
+  (`docs/scripts/bootstrap_coverage_sim.py`: n=400, p ~ Beta(1.2, 12) so ~9% events, calibrated
+  outcomes, 300 replications, `n_boot=300`) the stratified 95% intervals covered the true value
+  34–54% of the time (Brier 34%, intercept 41%, log loss 54%), against 92–95% for the plain
   bootstrap. `stratify=True` remains available for the conditional interval. Intervals from
   `evaluate`, `evaluate(by=...)` and `validation_report` change; point estimates do not.
 - **Unified parameter names:** `random_state` for every RNG seed, `confidence` for every
@@ -37,6 +39,8 @@ Apart from the items below, results and payloads are bit-identical to 0.4.1.
   already did; these used to merge the two silently.
 - `curves.calibration_belt(confidence=...)` accepts a single float (one band) as well as a tuple
   of one or two levels; `plot_belt` draws one or two bands.
+- `CalibrationMonitor(grades=[...]).grades` is stored as a tuple of plain Python labels
+  (payloads and fingerprints are unchanged).
 - `logit` is typed with overloads (scalar `float` in, `numpy.float64` out), and
   `CalibrationMonitor.apply_recommendation` is annotated `-> AppliedAction`.
 
@@ -58,14 +62,19 @@ unchanged; passing both names raises `TypeError`.
   length" when the kernel is wider than the logit lattice (narrow score range, or very few
   points). Results that computed before are bit-identical.
 - `VennAbersCalibrator` and `CrossVennAbersCalibrator` no longer raise `ZeroDivisionError` when
-  a weight is too small to change the cumulative weight (e.g. weights `1e8` and `1e-9`); such a
-  point is merged into its neighbour.
+  a weight is too small to change the cumulative weight (e.g. weights `1e8` and `1e-9`): such a
+  point is merged into its neighbour, which moves fitted values by less than `1e-4` (here
+  ~5e-10). When the weight ratio exceeds float64 precision so that rounding in the cumulative
+  weight sums could move a fitted value by more than `1e-4` (e.g. weights `1e16, 1, 1, 1`,
+  which used to return silently wrong intervals), `fit` raises `ValueError` instead.
+  Every other fit is bit-identical to 0.4.1.
 - Weighted LOESS solves the local line about the window's weighted mean, so extreme weight
   ratios no longer cancel catastrophically (an error of up to 5.6 at a 1e16 ratio, now ~1e-14).
   Non-unit weighted fits move in their last bits; unweighted and equal-weight fits are
   bit-identical.
 - `CalibrationMonitor(grades=np.array([...]))` stores plain Python labels, so `to_json` /
-  `from_json` round-trips them; before, the reloaded monitor had corrupted grades.
+  `from_json` round-trips them; before, the reloaded monitor had corrupted grades. Payloads
+  saved by 0.4.1 load with their grades.
 - **Notes on 0.4.1 label keying**, missing from the 0.4.1 notes: `order=` given as
   `str(float)` labels such as `"1.0"` does not match float grades (use `"1"` or the labels
   themselves), and Masterscales built in code with float names fingerprint differently than

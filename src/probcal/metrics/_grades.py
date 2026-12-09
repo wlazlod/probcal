@@ -48,7 +48,7 @@ def resolve_order(
     unique_labels = tuple(sorted(np.unique(labels).tolist()))
     if order is None:
         return unique_labels if default_order is None else default_order
-    order_t = tuple(grade_keys(np.asarray(order, dtype=object).reshape(-1)).tolist())
+    order_t = tuple(grade_keys(np.asarray(order, dtype=object).reshape(-1), name="order").tolist())
     if len(set(order_t)) != len(order_t) or tuple(sorted(order_t)) != unique_labels:
         raise ValueError(f"order {order_t} does not match the unique grade labels {unique_labels}")
     return order_t

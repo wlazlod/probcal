@@ -435,10 +435,10 @@ class CalibrationMonitor(JsonIO):
                     f"{self.masterscale_fingerprint_[:12]}...; a different masterscale "
                     f"({fp[:12]}...) changes the grade universe. Start a new monitor."
                 )
-            g_arr = grade_keys(grade.assign(p_arr))  # type: ignore[attr-defined]
+            g_arr = grade_keys(grade.assign(p_arr), name="grades")  # type: ignore[attr-defined]
             self._pending_fingerprint = fp
         else:
-            g_arr = grade_keys(grade)
+            g_arr = grade_keys(grade, name="grades")
         if len(g_arr) != len(p_arr):
             raise ValueError("grades and p must have equal length")
         universe = self._grade_universe
@@ -790,6 +790,10 @@ class CalibrationMonitor(JsonIO):
         """
         check_payload(cls, d)
         params = dict(d["params"])
+        if isinstance(params["grades"], dict) and "__ndarray__" in params["grades"]:
+            # probcal 0.4.1 stored CalibrationMonitor(grades=np.array([...])) as a
+            # tagged array; decode it so the constructor gets the labels.
+            params["grades"] = decode_value(params["grades"])
         for k in _SEQUENCE_PARAMS:
             if params[k] is not None:
                 params[k] = tuple(params[k])

@@ -1,11 +1,13 @@
 """Per-grade e-processes, grade keys, and grade confidence sequences."""
 
+import json
 import warnings
 
 import numpy as np
 import pytest
 
 from probcal._math import expit, logit
+from probcal._serialize import encode_value
 from probcal.datasets import make_pd_portfolio
 from probcal.monitor import CalibrationMonitor
 from probcal.monitor._monitor import grade_key, grade_keys
@@ -211,3 +213,21 @@ def test_ndarray_grades_stored_as_plain_labels() -> None:
     assert mon.grades == ("A", "B")
     assert mon.to_dict()["params"]["grades"] == ["A", "B"]
     assert CalibrationMonitor.from_json(mon.to_json()).grades == ("A", "B")
+
+
+@pytest.mark.parametrize("labels", [np.array(["A", "B"]), np.array([1, 2])])
+def test_041_payload_with_ndarray_grades_loads(labels: np.ndarray) -> None:
+    # probcal 0.4.1 saved CalibrationMonitor(grades=np.array([...])) with the
+    # grades as a tagged array in the params; such payloads load with their grades.
+    mon = CalibrationMonitor(grades=labels)
+    g_all = labels[np.arange(300) % 2]
+    y, p = _batch(n=300, seed=30)
+    mon.update(y, p, grades=g_all)
+    legacy = mon.to_dict()
+    legacy["params"]["grades"] = encode_value(labels)
+    assert set(legacy["params"]["grades"]) == {"__ndarray__", "dtype", "shape"}
+    loaded = CalibrationMonitor.from_json(json.dumps(legacy))
+    assert loaded.grades == tuple(labels.tolist())
+    assert loaded.steps_ == mon.steps_
+    y, p = _batch(n=300, seed=31)
+    assert loaded.update(y, p, grades=g_all) == mon.update(y, p, grades=g_all)

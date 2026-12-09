@@ -5,9 +5,9 @@ title: "probcal: universal post-hoc probability calibration for binary classifie
 authors:
   - family-names: "Wlazło"
     given-names: "Daniel"
-version: 0.4.1
+version: 0.4.2
 doi: 10.5281/zenodo.22346260
-date-released: 2026-11-27
+date-released: 2026-12-09
 license: MIT
 repository-code: "https://github.com/wlazlod/probcal"
 identifiers:

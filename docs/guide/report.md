@@ -31,7 +31,7 @@ html = validation_report(
     monitor=mon,            # optional: adds the e-process trajectory section
     grades=ms,              # optional: adds the grade table and Jeffreys/Pluto-Tasche section
     by=segments,            # optional: adds the grouped-evaluation section
-    n_boot=50, seed=42,     # one shared knob for every resampling site
+    n_boot=50, random_state=42,  # one shared knob for every resampling site
                             # (50: reduced for the docs harness; use 200+)
     path="validation.html",
 )
@@ -47,10 +47,10 @@ Sections are omitted, not left blank, when their input is absent:
 reliability, the metric report, and the CORP decomposition always appear
 (they need only `y`/`scores`); the rating-grades, grouped-evaluation,
 monitoring, and appendix sections appear only when `grades`, `by`,
-`monitor`, or `calibrator` (respectively) are given. `n_boot`/`seed` are
+`monitor`, or `calibrator` (respectively) are given. `n_boot`/`random_state` are
 shared by every resampling site in the document (`metrics.evaluate`,
 `curves.corp_reliability`, `curves.reliability_smooth`), so the whole
-document is one call, deterministic given the same inputs and `seed`
+document is one call, deterministic given the same inputs and `random_state`
 (byte-identical apart from its single `Generated ... UTC` timestamp line).
 
 `format="html"` (default) embeds every figure as a base64 PNG, so the file

@@ -1,7 +1,7 @@
 """Binning-free calibration metrics: smoothECE, ECCE, ICI family, Spiegelhalter z.
 
 Theory: ``docs/concepts/metrics.md``. Sample weights follow the package
-convention in :mod:`probcal.metrics._common`.
+convention in ``docs/concepts/metrics.md#sample-weights``.
 """
 
 import math
@@ -13,7 +13,7 @@ import numpy as np
 
 from .._math import loess, logit, norm_sf, weighted_quantile
 from .._results import _ResultBase
-from ._common import _prep
+from .._validation import validate_ypw
 
 
 def _gauss_pdf(u: np.ndarray, sigma: float) -> np.ndarray:
@@ -164,7 +164,11 @@ def _lattice_kernel_smooth(
     ratio of two such vectors is free of the coarsening factor).
     """
     mc, w2 = _coarsen(m, width, sigma)
-    smoothed = np.convolve(mc, _gauss_taps(sigma, w2), mode="same")
+    taps = _gauss_taps(sigma, w2)
+    k = (taps.shape[0] - 1) // 2
+    # "full" + centre slice: mode="same" returns max(len(mc), len(taps)) values,
+    # i.e. more than len(mc) when the kernel is wider than the coarsened lattice.
+    smoothed = np.convolve(mc, taps, mode="full")[k : k + mc.shape[0]]
     centers = t_lo + (np.arange(mc.shape[0]) + 0.5) * w2
     return centers, smoothed
 
@@ -209,7 +213,7 @@ def smooth_ece(
     float
         smECE: the fixed point ``sigma`` solving ``smECE(sigma) = sigma``.
     """
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     return _smece_solve(logit(p_arr), y_arr, p_arr, w, bins)[0]
 
 
@@ -305,7 +309,7 @@ def ecce(y: object, p: object, *, sample_weight: object = None) -> EcceResult:
     EcceResult
         Max and mean absolute cumulative deviation.
     """
-    return _ecce_stats(_ecce_walk(*_prep(y, p, sample_weight)))
+    return _ecce_stats(_ecce_walk(*validate_ypw(y, p, sample_weight)))
 
 
 def _ici_distances(
@@ -348,7 +352,7 @@ def _ici_family(
 def _ici_public(
     name: str, y: object, p: object, frac: float, sample_weight: object, grid_size: int | None
 ) -> float:
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     return _ici_family(y_arr, p_arr, w, (name,), frac=frac, grid_size=grid_size)[name]
 
 
@@ -521,7 +525,8 @@ def spiegelhalter_z(y: object, p: object, *, sample_weight: object = None) -> Sp
 
     With weights the numerator is ``sum(w (y - p) (1 - 2p))`` and the null
     variance its exact variance under calibration, ``sum(w**2 (1 - 2p)^2 p
-    (1 - p))`` (package convention, :mod:`probcal.metrics._common`): ``z``
+    (1 - p))`` (package convention, ``docs/concepts/metrics.md#sample-weights``):
+    ``z``
     is invariant to rescaling the weights and unit weights give the
     unweighted statistic. A Kish-rescaled effective sample size is not used
     because it misstates the variance when the weights vary with ``p (1 - p)``.
@@ -544,7 +549,7 @@ def spiegelhalter_z(y: object, p: object, *, sample_weight: object = None) -> Sp
     SpiegelhalterResult
         Z statistic and two-sided p-value.
     """
-    return _spiegelhalter(*_prep(y, p, sample_weight))
+    return _spiegelhalter(*validate_ypw(y, p, sample_weight))
 
 
 def _spiegelhalter(y_arr: np.ndarray, p_arr: np.ndarray, w: np.ndarray) -> SpiegelhalterResult:

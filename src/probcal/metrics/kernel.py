@@ -26,8 +26,7 @@ import numpy as np
 
 from .._math import logit, norm_sf
 from .._results import _ResultBase
-from .._validation import validate_choice, validate_positive_int
-from ._common import _prep
+from .._validation import validate_choice, validate_positive_int, validate_ypw
 
 _MAX_MEDIAN_POINTS = 4096
 
@@ -79,7 +78,7 @@ def _setup(
     y: object, p: object, scale: str, bandwidth: float | None, min_n: int, caller: str
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     """Validated ``(y, p)``, kernel input ``s`` and resolved bandwidth."""
-    y_arr, p_arr, _ = _prep(y, p, None)
+    y_arr, p_arr, _ = validate_ypw(y, p, None)
     if len(p_arr) < min_n:
         raise ValueError(f"{caller} needs at least {min_n} observations, got {len(p_arr)}")
     s = _kernel_input(p_arr, scale)

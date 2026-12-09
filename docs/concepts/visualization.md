@@ -127,7 +127,8 @@ scaled logit (weighted mean and SD), which only improves conditioning. With `sam
 the fits are weighted likelihoods and the bands and test use the exact weighted (sandwich)
 variance ([weight convention](metrics.md#sample-weights)).
 
-`calibration_belt(..., confidence=(0.8, 0.95))` sets the two levels; the result carries
+`calibration_belt(..., confidence=(0.8, 0.95))` sets the levels (one or two; a single float
+such as `confidence=0.9` draws one band); the result carries
 `levels` and `bands = {level: (lower, upper)}`, so `belt.bands[0.95]` is the 95% band.
 
 ![Calibration belt on the miscalibrated portfolio: the 80% and 95% bands exclude the diagonal, rejecting calibration across the whole range](img/belt.png)

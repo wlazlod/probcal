@@ -1,7 +1,6 @@
 """Unit tests for probcal._math (numpy-only; reference comparisons live in
 test_math_reference.py)."""
 
-import math
 import warnings
 
 import numpy as np
@@ -164,60 +163,14 @@ def test_loess_reproduces_linear_trend() -> None:
     np.testing.assert_allclose(loess(x, y, xeval=grid), 2.0 * grid + 1.0, atol=1e-10)
 
 
-def _loess_v012(
-    x: object,
-    y: object,
-    frac: float = 0.75,
-    degree: int = 1,
-    xeval: object = None,
-) -> np.ndarray:
-    """Verbatim copy of the v0.1.2 ``loess`` body (argpartition search).
-
-    Frozen as an equivalence reference for the sorted two-pointer rewrite.
-    """
-    x_arr = np.asarray(x, dtype=np.float64)
-    y_arr = np.asarray(y, dtype=np.float64)
-    ev = x_arr if xeval is None else np.asarray(xeval, dtype=np.float64)
-    n = x_arr.shape[0]
-    r = max(int(math.ceil(frac * n)), degree + 1)
-    r = min(r, n)
-    out = np.empty(ev.shape[0], dtype=np.float64)
-    for j, x0 in enumerate(ev):
-        dist = np.abs(x_arr - x0)
-        idx = np.argpartition(dist, r - 1)[:r]
-        h = dist[idx].max()
-        if h == 0.0:
-            out[j] = y_arr[idx].mean()
-            continue
-        u = dist[idx] / h
-        wts = np.clip(1.0 - u**3, 0.0, None) ** 3
-        if degree == 0:
-            out[j] = float(np.average(y_arr[idx], weights=np.maximum(wts, _FPMIN)))
-            continue
-        xc = x_arr[idx] - x0
-        sw = wts.sum()
-        swx = (wts * xc).sum()
-        swxx = (wts * xc * xc).sum()
-        swy = (wts * y_arr[idx]).sum()
-        swxy = (wts * xc * y_arr[idx]).sum()
-        det = sw * swxx - swx * swx
-        if abs(det) < _FPMIN:
-            out[j] = swy / sw
-        else:
-            out[j] = (swxx * swy - swx * swxy) / det
-    return out
-
-
-def test_loess_matches_v012_on_tie_free_data() -> None:
-    rng = np.random.default_rng(7)
-    x = rng.normal(size=400)  # continuous draws: tie-free a.s.
-    y = np.sin(2.0 * x) + rng.normal(scale=0.1, size=400)
-    for frac in (0.3, 0.75):
-        np.testing.assert_allclose(loess(x, y, frac=frac), _loess_v012(x, y, frac=frac), atol=1e-9)
-    xe = rng.uniform(x.min() - 0.5, x.max() + 0.5, 50)  # includes out-of-range evals
-    np.testing.assert_allclose(
-        loess(x, y, frac=0.5, xeval=xe), _loess_v012(x, y, frac=0.5, xeval=xe), atol=1e-9
-    )
+def test_weighted_loess_extreme_weight_ratio_matches_exact() -> None:
+    # Regression: the uncentred normal equations cancelled to det == 0 here
+    # and returned ~0; the exact (Fraction) local-linear value is 5.6392...
+    x = np.array([0.28, 0.29, 0.26, 0.93])
+    y = np.array([0.0, 1.0, 0.0, 1.0])
+    w = np.array([1e-8, 1e-8, 1e8, 1e8])
+    fit = loess(x, y, frac=1.0, xeval=np.array([0.5]), w=w)
+    np.testing.assert_allclose(fit, [5.63922636619154], rtol=1e-9)
 
 
 def test_loess_tie_window_uses_min_width_rule() -> None:
@@ -278,15 +231,13 @@ def test_weighted_quantile_integer_weights_matches_repeat_within_one_gap() -> No
     np.testing.assert_allclose(actual, expected, atol=tol)
 
 
-# ------------------------------------------- vectorized presorted anchor fit (0.3.0)
+# ---------------------------------------------------------------- LOESS reference loop
 
 
-def _loess_fit_sorted(
+def _loess_reference(
     xs: np.ndarray, ys: np.ndarray, evs: np.ndarray, r: int, degree: int
 ) -> np.ndarray:
-    """Retired (0.3.x) per-point LOESS loop, frozen as the engine's reference.
-
-    LOESS at sorted eval points via the contiguous min-width r-window.
+    """Per-point LOESS loop, frozen as the reference for the blocked engine.
 
     For 1-D x the r-nearest-neighbor window is contiguous in sorted order; the
     two-pointer rule advances the window start while the point entering on the
@@ -324,18 +275,6 @@ def _loess_fit_sorted(
     return out
 
 
-def _loess_anchor_case(
-    p: np.ndarray, y: np.ndarray
-) -> tuple[np.ndarray, np.ndarray, int, np.ndarray]:
-    """Sorted arrays, the window size ``loess`` would use, and the 512-anchor grid."""
-    order = np.argsort(p, kind="stable")
-    xs, ys = p[order], y[order]
-    n = len(xs)
-    r = min(max(int(np.ceil(0.75 * n)), 2), n)
-    anchors = np.unique(np.quantile(xs, np.linspace(0.0, 1.0, 512)))
-    return xs, ys, r, anchors
-
-
 def _loess_fixtures() -> list[object]:
     out = []
     d = make_pd_portfolio(n=1000, random_state=3)
@@ -359,37 +298,31 @@ def _two_score_fixture() -> object:
     return pytest.param(xs, ys, id="two-scores")
 
 
-def test_loess_per_observation_matches_the_retired_loop() -> None:
-    """0.3.4 routes every evaluation through the blocked engine; on data points
-    it agrees with the retired loop to a few ulps."""
-    for n, rnd in ((300, None), (2000, 2)):
-        d = make_pd_portfolio(n=n, random_state=5)
-        p = d.scores if rnd is None else np.round(d.scores, rnd)
-        order = np.argsort(p, kind="stable")
-        xs, ys = p[order], d.y[order].astype(float)
-        for frac in (0.2, 0.75):
-            r = min(max(int(np.ceil(frac * n)), 2), n)
-            for degree in (0, 1):
-                np.testing.assert_allclose(
-                    loess(xs, ys, frac=frac, degree=degree, presorted=True),
-                    _loess_fit_sorted(xs, ys, xs, r, degree),
-                    rtol=0,
-                    atol=1e-13,
-                )
-
-
 @pytest.mark.parametrize("p,y", _loess_fixtures())
 @pytest.mark.parametrize("degree", [0, 1])
-def test_loess_vectorized_anchors_match_the_loop(p: np.ndarray, y: np.ndarray, degree: int) -> None:
-    """Every anchor agrees with the scalar loop to within the tricube cube's ulp.
+@pytest.mark.parametrize("frac", [0.2, 0.75])
+def test_loess_matches_the_reference_loop(
+    p: np.ndarray, y: np.ndarray, degree: int, frac: float
+) -> None:
+    """On data points, on a 512-anchor grid and beyond the data range.
 
-    ``_loess_fit_sorted_vec`` cubes by multiplication where the loop calls
-    ``** 3``; that is the only intended difference, and it is a sub-ulp one.
+    The engine cubes by multiplication where the loop calls ``** 3``; that is
+    the only intended difference, and it is a sub-ulp one per weight.
     """
-    xs, ys, r, anchors = _loess_anchor_case(p, y)
+    order = np.argsort(p, kind="stable")
+    xs, ys = p[order], y[order].astype(float)
+    r = min(max(int(np.ceil(frac * len(xs))), 2), len(xs))
+    anchors = np.unique(np.quantile(xs, np.linspace(0.0, 1.0, 512)))
+    evs = np.concatenate([[xs[0] - 0.5], anchors, [xs[-1] + 0.5]])
     np.testing.assert_allclose(
-        _loess_fit_sorted_vec(xs, ys, anchors, r, degree),
-        _loess_fit_sorted(xs, ys, anchors, r, degree),
+        loess(xs, ys, frac=frac, degree=degree, presorted=True),
+        _loess_reference(xs, ys, xs, r, degree),
+        rtol=0,
+        atol=1e-13,
+    )
+    np.testing.assert_allclose(
+        _loess_fit_sorted_vec(xs, ys, evs, r, degree),
+        _loess_reference(xs, ys, evs, r, degree),
         rtol=1e-9,
         atol=1e-12,
     )
@@ -397,7 +330,7 @@ def test_loess_vectorized_anchors_match_the_loop(p: np.ndarray, y: np.ndarray, d
 
 @pytest.mark.parametrize("p,y", [*_loess_fixtures(), _two_score_fixture()])
 def test_loess_presorted_matches_the_default_path(p: np.ndarray, y: np.ndarray) -> None:
-    """End-to-end: ``presorted=True`` only changes throughput, not the fit."""
+    """``presorted=True`` only changes throughput, not the fit (grid and exact paths)."""
     order = np.argsort(p, kind="stable")
     xs, ys = p[order], y[order]
     np.testing.assert_allclose(
@@ -406,17 +339,10 @@ def test_loess_presorted_matches_the_default_path(p: np.ndarray, y: np.ndarray) 
         rtol=1e-9,
         atol=1e-12,
     )
-
-
-def test_loess_presorted_without_grid_matches_default() -> None:
-    """``presorted`` is a throughput switch on the per-observation path too."""
-    d = make_pd_portfolio(n=400, random_state=3)
-    order = np.argsort(d.scores, kind="stable")
-    xs, ys = d.scores[order], d.y[order]
     assert np.array_equal(loess(xs, ys, frac=0.75, presorted=True), loess(xs, ys, frac=0.75))
 
 
-# ------------------------------------------------- IRLS convergence criterion (0.3.4)
+# ---------------------------------------------------------------- IRLS convergence criterion
 
 
 def test_irls_unconverged_iteration_cap_is_reported() -> None:
@@ -430,9 +356,9 @@ def test_irls_unconverged_iteration_cap_is_reported() -> None:
 
 
 def test_irls_quasi_separation_stall_is_not_convergence() -> None:
-    """CAL-12: on a quasi-separated design the line search eventually stalls
-    with a vanishing gradient; 0.3.x called that ``converged`` and returned a
-    runaway slope without a warning."""
+    """On a quasi-separated design the line search eventually stalls with a
+    vanishing gradient; that is separation, warned about, not a converged
+    runaway slope."""
     x = np.concatenate([np.linspace(-4.0, -0.2, 50), [0.0, 0.0], np.linspace(0.2, 4.0, 50)])
     y = np.concatenate([np.zeros(50), [0.0, 1.0], np.ones(50)])
     X = np.column_stack([np.ones(len(x)), x])

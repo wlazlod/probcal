@@ -19,7 +19,7 @@ def _calibrated(n: int = 800) -> tuple[np.ndarray, np.ndarray]:
 
 def test_evaluate_by_none_is_byte_identical_to_0_2_0_fixture() -> None:
     """Fixture values computed on the pre-``by`` code path (make_pd_portfolio(n=800,
-    random_state=5), evaluate(..., n_boot=50, metrics=("brier", "ici"))), hard-coded
+    random_state=5), evaluate(..., n_boot=50, metrics=("brier", "ici"), stratify=True)), hard-coded
     here so a future refactor of the ``by=None`` path cannot silently change it.
 
     Point estimates stay pinned at ``atol=1e-12``: they are computed on the
@@ -32,7 +32,7 @@ def test_evaluate_by_none_is_byte_identical_to_0_2_0_fixture() -> None:
     looser one).
     """
     d = make_pd_portfolio(n=800, random_state=5)
-    rep = evaluate(d.y, d.scores, n_boot=50, metrics=("brier", "ici"))
+    rep = evaluate(d.y, d.scores, n_boot=50, metrics=("brier", "ici"), stratify=True)
     assert isinstance(rep, MetricReport)
     assert rep.names == ("brier", "ici")
     np.testing.assert_allclose(rep.values, [0.02347598740117542, 0.04125927233150646], atol=1e-12)
@@ -123,3 +123,23 @@ def test_evaluate_by_groups_by_key_and_rejects_string_clash() -> None:
     as_list = evaluate(y, p, n_boot=5, metrics=("brier",), by=ints.tolist())
     assert as_list.groups == rep.groups
     np.testing.assert_array_equal(as_list.reports[0].values, rep.reports[0].values)
+
+
+def test_string_clash_rejected_by_every_label_consumer() -> None:
+    # Regression: only evaluate(by=) refused "1" next to 1; grade tests,
+    # SegmentedCalibrator segments and monitor grades silently merged them.
+    from probcal.metrics.grade import binomial_grade_test
+    from probcal.monitor import CalibrationMonitor
+    from probcal.segmented import SegmentedCalibrator
+
+    y, p = _calibrated(400)
+    mixed = [1 if i % 2 else "1" for i in range(400)]
+    match = "mixes string and non-string"
+    with pytest.raises(ValueError, match=f"grades: group '1' {match}"):
+        binomial_grade_test(y, p, mixed)
+    with pytest.raises(ValueError, match=match):
+        SegmentedCalibrator().fit(p, y, segments=mixed)
+    with pytest.raises(ValueError, match=match):
+        CalibrationMonitor().update(y, p, grades=mixed)
+    keys = binomial_grade_test(y, p, [1 if i % 2 else "A" for i in range(400)])
+    assert keys is not None  # distinct keys of mixed type are fine

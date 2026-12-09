@@ -55,6 +55,9 @@ _API_MODULES = (
     "probcal.integrations.optbinning",
 )
 _API_EXTRA_SYMBOLS = ("probcal._math.expit", "probcal._math.logit")
+# Modules whose API page renders an explicit `members:` list (no `__all__`; the
+# remaining top-level functions are internal helpers shared across modules).
+_API_MEMBERS = {"probcal.base": ("BaseCalibrator", "UnattainableTargetError")}
 
 # The snippet vocabulary (docs/README.md, mirrored by tests/test_docs_snippets.py).
 _VOCABULARY = frozenset(
@@ -91,6 +94,7 @@ def _prose_pages() -> list[pathlib.Path]:
 
 @pytest.fixture(scope="module")
 def built_site(tmp_path_factory) -> pathlib.Path:
+    """A full ``mkdocs build --strict``; its tests are ``slow`` (CI's docs job runs them)."""
     if shutil.which("mkdocs") is None:
         pytest.skip("mkdocs is not installed (the [docs] extra)")
     out = tmp_path_factory.mktemp("site")
@@ -103,6 +107,7 @@ def built_site(tmp_path_factory) -> pathlib.Path:
     return out
 
 
+@pytest.mark.slow
 def test_every_v0_3_0_url_still_resolves(built_site: pathlib.Path) -> None:
     expected = {
         line.strip()
@@ -260,12 +265,13 @@ def _public_names(module_name: str) -> list[str]:
     ]
 
 
+@pytest.mark.slow
 def test_api_reference_renders_every_public_symbol(built_site: pathlib.Path) -> None:
     rendered = "".join(p.read_text() for p in (built_site / "api").rglob("index.html"))
     anchors = set(re.findall(r'id="(probcal(?:\.\w+)+)"', rendered))
     missing = []
     for module_name in _API_MODULES:
-        for name in _public_names(module_name):
+        for name in _API_MEMBERS.get(module_name) or _public_names(module_name):
             # Re-exports (e.g. probcal.metrics.<name> defined in a submodule) render
             # under their defining module, so any probcal.* path ending in the name counts.
             if not any(anchor.rsplit(".", 1)[-1] == name for anchor in anchors):

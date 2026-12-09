@@ -108,7 +108,9 @@ constructor's `unseen` policy: `"global"` (default) applies `delta=0`; `"raise"`
 
 Labels are compared by key, the same key every grade-label input uses: integers and
 integer-valued floats share one (`1`, `1.0` and `np.int64(1)` are all segment `"1"`), other
-values are compared as strings, and strings are opaque (`"1.0"` stays `"1.0"`). Fitting with
+values are compared as strings, and strings are opaque (`"1.0"` stays `"1.0"`). One
+`segments` array mixing a string and a non-string label of the same key (`"1"` next to `1`)
+raises `ValueError` rather than merging them. Fitting with
 `0`, `1` and predicting with `0.0`, `1.0` therefore hits the same segments. A label whose key
 is not among the fitted segments is also looked up as `str` of its value (`"1.0"` for the
 float `1.0`), so segments stored under that key still match. A representation

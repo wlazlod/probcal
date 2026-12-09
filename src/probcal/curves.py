@@ -24,6 +24,7 @@ from ._math import (
     chi2_sf,
     expit,
     irls_logistic,
+    is_uniform,
     loess,
     logit,
     quantile_grid,
@@ -37,9 +38,16 @@ from ._results import (
     _ResultBase,
 )
 from ._steps import bin_sums
-from ._validation import validate_choice, validate_level, validate_nonneg_int, validate_positive_int
+from ._validation import (
+    renamed_kwargs,
+    validate_choice,
+    validate_level,
+    validate_nonneg_int,
+    validate_positive_int,
+    validate_ypw,
+)
 from .metrics._binstats import bin_stats
-from .metrics._common import _prep, gram, is_uniform, rao_scott
+from .metrics._common import gram, rao_scott
 from .metrics.smooth import (
     Lattice,
     _ecce_walk,
@@ -48,6 +56,7 @@ from .metrics.smooth import (
     _lattice_kernel_smooth,
     _smece_solve,
 )
+from .spline import SplineCalibrator
 
 _Z_95 = 1.959963984540054
 
@@ -86,7 +95,7 @@ def reliability_binned(
         Per-bin mean prediction, event rate, count, Wilson CI, and the
         logit-scale coordinates.
     """
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     bs = bin_stats(y_arr, p_arr, w, n_bins, strategy)
     counts = bs.n_obs
     pred_mean = bs.p_mean
@@ -138,7 +147,7 @@ def reliability_loess(
         Grid coordinates (probability and logit scale) and the smoothed
         event rate at each point.
     """
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     grid = quantile_grid(p_arr, grid_size)
     fitted = loess(p_arr, y_arr, frac=frac, xeval=grid, w=None if is_uniform(w) else w)
     rate = np.clip(fitted, 0.0, 1.0)
@@ -172,9 +181,7 @@ def reliability_spline(
         Grid coordinates (probability and logit scale) and the smoothed
         event rate at each point.
     """
-    from .spline import SplineCalibrator
-
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     cal = SplineCalibrator()
     cal.fit(p_arr, y_arr, sample_weight=w)
     grid = quantile_grid(p_arr, grid_size)
@@ -322,7 +329,7 @@ def reliability_smooth(
     """
     conf = validate_level(confidence, "confidence")
     n_boot = validate_nonneg_int(n_boot, "n_boot")
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     grid_p = quantile_grid(p_arr, grid_size)
     grid_logit = logit(grid_p)
     t = logit(p_arr)
@@ -370,6 +377,7 @@ def reliability_smooth(
 _BANDS = ("consistency", "confidence", None)
 
 
+@renamed_kwargs(n_resamples="n_boot")
 def corp_reliability(
     y: object,
     p: object,
@@ -377,7 +385,7 @@ def corp_reliability(
     sample_weight: object = None,
     bands: str | None = "consistency",
     confidence: float = 0.9,
-    n_resamples: int = 200,
+    n_boot: int = 200,
     random_state: int = 42,
 ) -> CorpResult:
     """CORP reliability diagram with the Brier/log-loss MCB-DSC-UNC decomposition.
@@ -405,7 +413,7 @@ def corp_reliability(
     confidence : float, keyword-only
         Nominal coverage level of the bands; must satisfy
         ``0 < confidence < 1`` (stored as ``CorpResult.level``).
-    n_resamples : int, keyword-only
+    n_boot : int, keyword-only
         Number of resamples used to build the bands; ``0`` skips them (as
         ``bands=None``).
     random_state : int, keyword-only
@@ -429,9 +437,9 @@ def corp_reliability(
     inside, not that the whole curve does so simultaneously (the
     ``docs/scripts/corp_sim.py`` coverage simulation reports the gap between
     pointwise and uniform coverage). ``corp_reliability`` with
-    ``n=10_000, n_resamples=200`` takes about 3.5 s (measured once on the
+    ``n=10_000, n_boot=200`` takes about 3.5 s (measured once on the
     development machine) — the PAV step is a Python loop over unique scores
-    (``_math.pava``), and the bands refit PAV ``n_resamples`` times.
+    (``_math.pava``), and the bands refit PAV ``n_boot`` times.
 
     Examples
     --------
@@ -446,14 +454,14 @@ def corp_reliability(
     """
     validate_choice("bands", bands, _BANDS)
     conf = validate_level(confidence, "confidence")
-    n_resamples = validate_nonneg_int(n_resamples, "n_resamples")
-    if n_resamples == 0:
+    n_boot = validate_nonneg_int(n_boot, "n_boot")
+    if n_boot == 0:
         bands = None
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     lo, hi, level_b, w_b, pav = corp_fit(y_arr, p_arr, w)
     b = decompose(y_arr, p_arr, pav, w, "brier")
     ll = decompose(y_arr, p_arr, pav, w, "log_loss")
-    grid, low, high = corp_bands(y_arr, p_arr, w, bands, conf, n_resamples, random_state)
+    grid, low, high = corp_bands(y_arr, p_arr, w, bands, conf, n_boot, random_state)
     return CorpResult(
         block_lo=lo,
         block_hi=hi,
@@ -533,7 +541,7 @@ def ecce_curve(y: object, p: object, *, sample_weight: object = None) -> EcceCur
     EcceCurve
         Cumulative walk, null-envelope SD, and the max-deviation summary.
     """
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     walk = _ecce_walk(y_arr, p_arr, w, sd=True)
     assert walk.sd_null is not None
     k = int(np.argmax(np.abs(walk.cumdev)))
@@ -550,7 +558,7 @@ def calibration_belt(
     y: object,
     p: object,
     *,
-    confidence: tuple[float, float] = (0.8, 0.95),
+    confidence: float | tuple[float, ...] = (0.8, 0.95),
     grid_size: int = 100,
     sample_weight: object = None,
 ) -> BeltResult:
@@ -577,13 +585,13 @@ def calibration_belt(
 
     Where the band excludes the diagonal, the data reject calibration in
     that region. With non-uniform weights (package convention,
-    :mod:`probcal.metrics._common`) the fits maximise the weighted
+    ``docs/concepts/metrics.md#sample-weights``) the fits maximise the weighted
     likelihood, the band uses the sandwich covariance ``I**-1 J I**-1``
     with ``J = X' diag(w**2 mu (1 - mu)) X`` (the exact variance of the
     weighted score under the fitted model), the forward-selection steps
     divide each 1-df LR statistic by the added coefficient's design effect
     (sandwich over model-based variance), and the p-value is second-order
-    Rao-Scott corrected (:func:`probcal.metrics._common.rao_scott`, its
+    Rao-Scott corrected (``docs/concepts/metrics.md#sample-weights``, its
     reference distribution ``chi2`` with the corrected, possibly fractional,
     degrees of freedom). All of it is invariant to rescaling the weights;
     unit weights give the unweighted belt unchanged.
@@ -592,9 +600,9 @@ def calibration_belt(
     ----------
     y, p : array_like
         Outcomes and predicted probabilities.
-    confidence : tuple of float, keyword-only
-        The two (low, high) confidence levels for the bands, e.g. ``(0.8,
-        0.95)``.
+    confidence : float or tuple of float, keyword-only
+        Confidence levels for the bands: a tuple of one or two levels, e.g.
+        ``(0.8, 0.95)``; a single float ``c`` is the one-band ``(c,)``.
     grid_size : int, keyword-only
         Number of evaluation points, spanning the 0.5th to 99.5th percentile
         of ``p``.
@@ -605,14 +613,16 @@ def calibration_belt(
     -------
     BeltResult
         Grid coordinates, the band ``bands[level] = (lower, upper)`` for
-        each of the two ``levels``, the selected polynomial degree, and the
+        each of the ``levels``, the selected polynomial degree, and the
         associated calibration-test p-value.
     """
+    if isinstance(confidence, (int, float, np.integer, np.floating)):
+        confidence = (confidence,)
     levels = tuple(validate_level(c, "confidence") for c in confidence)
-    if len(levels) != 2:
-        raise ValueError(f"confidence must be two levels, got {confidence!r}")
+    if len(levels) not in (1, 2):
+        raise ValueError(f"confidence must be one or two levels, got {confidence!r}")
     grid_size = validate_positive_int(grid_size, "grid_size")
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     # Mean-one weights (unit weights unchanged) keep the ridge and the fit
     # tolerances on the same scale whatever the weights' scale.
     w = w / float(np.mean(w))
@@ -684,8 +694,20 @@ def calibration_belt(
     return BeltResult(
         grid_p=grid_p,
         grid_logit=grid_z,
-        levels=(levels[0], levels[1]),
+        levels=levels,
         bands=bands,
         degree=degree,
         p_value=p_value,
     )
+
+
+__all__ = [
+    "EcceCurve",
+    "calibration_belt",
+    "corp_reliability",
+    "ecce_curve",
+    "reliability_binned",
+    "reliability_loess",
+    "reliability_smooth",
+    "reliability_spline",
+]

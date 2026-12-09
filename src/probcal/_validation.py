@@ -1,5 +1,10 @@
 """Input validation: scores, binary targets, weights, CV settings, inverse-map options."""
 
+import functools
+import warnings
+from collections.abc import Callable
+from typing import ParamSpec, TypeVar
+
 import numpy as np
 
 EPS = 1e-12
@@ -272,3 +277,38 @@ def validate_choice(name: str, value: object, choices: tuple[object, ...]) -> No
         opts = [repr(c) for c in choices]
         listed = " or ".join(opts) if len(opts) <= 2 else ", ".join(opts[:-1]) + f", or {opts[-1]}"
         raise ValueError(f"{name} must be {listed}, got {value!r}")
+
+
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
+
+
+def renamed_kwargs(**renames: str) -> Callable[[Callable[_P, _R]], Callable[_P, _R]]:
+    """Accept deprecated keyword names (``old="new"``) until 0.5.0.
+
+    An old keyword is forwarded under its new name with a
+    ``DeprecationWarning``; passing both the old and the new name raises
+    ``TypeError``.
+    """
+
+    def decorate(func: Callable[_P, _R]) -> Callable[_P, _R]:
+        @functools.wraps(func)
+        def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
+            for old, new in renames.items():
+                if old in kwargs:
+                    if new in kwargs:
+                        raise TypeError(
+                            f"{func.__qualname__}() got both {old!r} (deprecated) and {new!r}; "
+                            f"pass only {new!r}"
+                        )
+                    warnings.warn(
+                        f"{old} is deprecated, use {new}; it will be removed in 0.5.0",
+                        DeprecationWarning,
+                        stacklevel=2,
+                    )
+                    kwargs[new] = kwargs.pop(old)
+            return func(*args, **kwargs)
+
+        return wrapper
+
+    return decorate

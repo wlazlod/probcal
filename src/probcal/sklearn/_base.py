@@ -61,11 +61,6 @@ def drop_zero_weight(
     return sw[keep], tuple(a[keep] for a in arrays)
 
 
-def proba_matrix(p: np.ndarray) -> np.ndarray:
-    """The ``(n, 2)`` ``predict_proba`` matrix ``[1 - p, p]`` of a positive-class column."""
-    return np.column_stack([1.0 - p, p])
-
-
 def xfail_tags(estimator: object) -> dict[str, object]:
     """``_more_tags()["_xfail_checks"]`` for sklearn < 1.6 (lazy table import)."""
     from ._xfail import XFAIL_CHECKS
@@ -100,18 +95,6 @@ class DelegatedJsonMixin:
     ) -> "str | None":
         """The fitted inner object's JSON serialization (delegated), never pickle."""
         return self._fitted_inner().to_json(path, indent=indent)
-
-
-class ScoreColumnMixin:
-    """``positive_column`` and ``transform`` of the score-column adapters."""
-
-    def _check_positive_column(self) -> None:
-        if self.positive_column not in (0, 1):  # type: ignore[attr-defined]
-            raise ValueError(f"positive_column must be 0 or 1, got {self.positive_column!r}")  # type: ignore[attr-defined]
-
-    def transform(self, X: object) -> np.ndarray:
-        """Positive-class probability column ``(n, 1)`` — lets the adapter end a Pipeline."""
-        return self.predict_proba(X)[:, [1]]  # type: ignore[attr-defined]
 
 
 class BinaryCalibratedMixin(CalibratorProtocolMixin, DelegatedJsonMixin):
@@ -164,7 +147,8 @@ class BinaryCalibratedMixin(CalibratorProtocolMixin, DelegatedJsonMixin):
     def predict_proba(self, X: object) -> np.ndarray:
         """Calibrated ``(n, 2)`` probabilities ``[P(classes_[0]), P(classes_[1])]``."""
         check_is_fitted(self, "calibrator_")
-        return proba_matrix(self._positive_proba(X))
+        p = self._positive_proba(X)
+        return np.column_stack([1.0 - p, p])
 
     def predict(self, X: object) -> np.ndarray:
         """Class labels at the 0.5 calibrated-probability threshold."""

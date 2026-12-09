@@ -72,7 +72,7 @@ def build(
         true_pd = expit(logit(p_batch) + drift + SEGMENT_SHIFT[segment_idx])
         y_batch = (rng.random(batch_size) < true_pd).astype(float)
         grade_batch = _grades(p_batch)
-        monitor.update(y_batch, p_batch, grade=grade_batch, label=f"m{k + 1:02d}")
+        monitor.update(y_batch, p_batch, grades=grade_batch, label=f"m{k + 1:02d}")
         ys.append(y_batch)
         ps.append(p_batch)
         gs.append(grade_batch)

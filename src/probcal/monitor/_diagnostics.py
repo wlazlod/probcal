@@ -26,10 +26,10 @@ def residual_shape_lr(z: np.ndarray, y: np.ndarray, w: np.ndarray, delta: float)
     With non-uniform weights the weighted LR is a scaled ``chi2_1`` under
     the offset-only model, not ``chi2_1``; it is divided by its design
     effect (first-order Rao-Scott on the slope score, the intercept
-    projected out: :func:`probcal.metrics._common.rao_scott` on the centred
-    logits), so it compares to the chi-square(1) bound on the right scale
-    and is invariant to rescaling the weights. Unit weights give the plain
-    LR, unchanged.
+    projected out, computed on the centred logits; weight convention in
+    ``docs/concepts/metrics.md#sample-weights``), so it compares to the
+    chi-square(1) bound on the right scale and is invariant to rescaling the
+    weights. Unit weights give the plain LR, unchanged.
     """
     if z.size == 0 or np.unique(y).size < 2:
         return 0.0

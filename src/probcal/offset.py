@@ -18,15 +18,14 @@ import numpy as np
 from ._math import _LOGIT_CLIP, bisect, expit, expit1, logit, logit1
 from ._registry import register
 from ._results import Interpretation, OffsetEstimate, _ResultBase
-from ._serialize import fit_meta, utc_now
-from ._validation import validate_level, validate_scores, validate_weights
+from ._serialize import fit_meta
+from ._validation import validate_level, validate_scores, validate_weights, validate_ypw
 from .base import (
     UnattainableTargetError,
     _FittedObject,
     check_intersects,
     prepare_interval,
 )
-from .metrics._common import _prep
 from .metrics.regression import GuardrailReport, calibration_guardrails
 
 _DELTA_BRACKET = 40.0
@@ -184,8 +183,8 @@ class LogitOffset(_FittedObject):
         else:
             self.delta_ = _solve_delta(z, w, validate_level(self.target_mean, "target_mean"))
         self.post_mean_ = float(np.average(expit(z + self.delta_), weights=w))
-        self.timestamp_ = utc_now()
-        self.fit_meta_ = fit_meta(p_arr, w, fitted_at_utc=self.timestamp_)
+        self.fit_meta_ = fit_meta(p_arr, w)
+        self.timestamp_ = str(self.fit_meta_["fitted_at_utc"])
         self.fitted_ = True
         return self
 
@@ -317,7 +316,8 @@ def estimate_offset(y: object, p: object, *, sample_weight: object = None) -> Of
     condition solved by ``LogitOffset(target_mean=mean_w(y))``, so ``delta`` is
     found by the same bisection root-finder (:func:`_solve_delta`, also behind
     ``probcal.monitor._processes.plug_in_delta``). Weights are relative
-    frequency weights (:mod:`probcal.metrics._common`): ``delta`` and ``se``
+    frequency weights (see
+    ``docs/concepts/metrics.md#sample-weights``): ``delta`` and ``se``
     do not change when every weight is multiplied by a constant. With
     ``q = sigma(logit(p) + delta)``, ``I = sum(w * q * (1 - q))`` and
     ``J = sum(w**2 * q * (1 - q))`` (the exact variance of the weighted score
@@ -360,7 +360,7 @@ def estimate_offset(y: object, p: object, *, sample_weight: object = None) -> Of
     >>> abs(est.delta - 0.5) < 3 * est.se
     True
     """
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     z = logit(p_arr)
     delta = _offset_mle(z, y_arr, w)
     q = expit(z + delta)

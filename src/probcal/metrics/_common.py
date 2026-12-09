@@ -1,4 +1,4 @@
-"""Shared input preparation and the sample-weight convention of ``probcal.metrics``.
+"""Shared statistics helpers and the sample-weight convention of ``probcal.metrics``.
 
 Sample-weight convention
 ------------------------
@@ -35,15 +35,6 @@ per-grade binomial/Jeffreys tests use raw integer counts and ignore weights.
 import numpy as np
 
 from .._math import is_uniform
-from .._validation import validate_ypw
-
-
-def _prep(y: object, p: object, sample_weight: object) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Validated ``(y, p, w)``: two-class binary ``y``, clipped ``p``, positive ``w``.
-
-    ``w`` is all ones for ``sample_weight=None``.
-    """
-    return validate_ypw(y, p, sample_weight)
 
 
 def gram(X: np.ndarray, d: np.ndarray) -> np.ndarray:

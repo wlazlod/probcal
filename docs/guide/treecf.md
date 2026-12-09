@@ -44,6 +44,8 @@ the *Inverse maps* chapter, "The step-calibrator contract".
 
 ```python
 # docs: no-run — continues the Case 1 setup (exp, x); see that block's note
+from probcal import IsotonicCalibrator
+
 iso = IsotonicCalibrator().fit(model_scores_cal, y_cal)
 res = exp.explain(x, target=Target.calibrated(iso, op="<=", value=plateau_level),
                   seed=0, backend="exact")

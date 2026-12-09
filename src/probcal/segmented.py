@@ -303,12 +303,14 @@ class SegmentedCalibrator(BaseCalibrator):
         A per-segment logit shift is increasing, so it cannot break
         monotonicity; the base map alone decides.
         """
-        return self._stage_monotone("base_")
+        base = self.__dict__.get("base_")
+        return True if base is None else bool(base.is_monotone_)
 
     @property
     def complexity_rank(self) -> float:
         """The base map's parsimony rank (fitted ``base_``, else the prototype)."""
-        return self._stage_rank("base_", self.base if self.base is not None else BetaCalibrator())
+        base = self.__dict__.get("base_", self.base if self.base is not None else BetaCalibrator())
+        return float(getattr(base, "complexity_rank", 100.0))
 
     @property
     def affine_logit_coeffs_(self) -> tuple[float, float] | None:

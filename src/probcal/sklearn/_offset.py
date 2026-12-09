@@ -4,20 +4,19 @@ import numpy as np
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.utils.validation import check_is_fitted
 
+from .._validation import validate_choice
 from ..offset import LogitOffset
 from ._base import (
     DelegatedJsonMixin,
-    ScoreColumnMixin,
     check_sample_weight,
     drop_zero_weight,
-    proba_matrix,
     score_column,
     xfail_tags,
 )
 from ._compat import validate_X
 
 
-class SklearnOffset(ScoreColumnMixin, DelegatedJsonMixin, TransformerMixin, BaseEstimator):
+class SklearnOffset(DelegatedJsonMixin, TransformerMixin, BaseEstimator):
     """A logit offset over a probability column, sklearn-style.
 
     Wraps :class:`~probcal.offset.LogitOffset` as an sklearn transformer
@@ -106,7 +105,7 @@ class SklearnOffset(ScoreColumnMixin, DelegatedJsonMixin, TransformerMixin, Base
             If ``X``'s column count is unsupported, ``positive_column``
             is invalid, or a weight is negative.
         """
-        self._check_positive_column()
+        validate_choice("positive_column", self.positive_column, (0, 1))
         X_arr = validate_X(self, X, reset=True, allow_1d=True)
         sw, (p,) = drop_zero_weight(check_sample_weight(sample_weight, X_arr), self._probs(X_arr))
         self.offset_ = LogitOffset(delta=self.delta, target_mean=self.target_mean)
@@ -117,7 +116,12 @@ class SklearnOffset(ScoreColumnMixin, DelegatedJsonMixin, TransformerMixin, Base
         """``(n, 2)`` matrix ``[1 - p_shifted, p_shifted]``."""
         check_is_fitted(self, "offset_")
         X_arr = validate_X(self, X, allow_1d=True)
-        return proba_matrix(self.offset_.transform(self._probs(X_arr)))
+        p = self.offset_.transform(self._probs(X_arr))
+        return np.column_stack([1.0 - p, p])
+
+    def transform(self, X: object) -> np.ndarray:
+        """Positive-class probability column ``(n, 1)`` — lets the adapter end a Pipeline."""
+        return self.predict_proba(X)[:, [1]]
 
     def _fitted_inner(self) -> LogitOffset:
         check_is_fitted(self, "offset_")

@@ -11,7 +11,11 @@ table that answers the operational question: *which of these may I select a cali
 which are for reporting only?* The short answer, argued in detail below: select on log loss
 (default) or Brier; report the ECE family and ICI; never select on ECE or Hosmer–Lemeshow.
 
-All metrics share the signature `metric(y, p, *, sample_weight=None, **kw)`, and
+Metrics share the signature `metric(y, p, *, sample_weight=None, **kw)`, with the
+per-grade tests taking `grades` as a third positional argument. The exceptions: `skce` and
+`skce_test` take no `sample_weight`; `jeffreys_upper_bands(y, p, grades)` takes none
+either; `pluto_tasche(grade_n, grade_d)` reads per-grade counts; and
+`pluto_tasche_from_arrays(grades, y, *, sample_weight=None)` puts the grades first.
 `evaluate(y, p)` assembles everything into a `MetricReport` with seeded bootstrap percentile
 confidence intervals.
 
@@ -350,22 +354,26 @@ because it is simple to implement and easy to state: it makes no normality assum
 matters for bounded and skewed statistics like ECE near zero, and it is reproducible bit for
 bit given the seed.
 
-**Stratification is the default.** Each replicate resamples the negative and positive classes
-separately (case resampling within strata, the pROC-style default), so every replicate
-reproduces the observed class counts exactly. This conditions the CI on the observed class
-balance: it excludes the additional variance a plain i.i.d. bootstrap picks up from the event
-*count* itself fluctuating replicate to replicate, which on low-event-rate data can be the
-dominant source of resampling noise. Excluding that source of variance can *narrow* the
-interval relative to i.i.d. resampling on exactly the rare-event, small-\( n \) data where it
-matters most. That is the opposite of the intuition that stratifying always tightens or
-always widens a CI: the direction depends on which variance source dominates. `evaluate(...,
-stratify=False)` restores plain i.i.d. resampling, redrawing a degenerate (single-class)
-replicate up to 100 times before raising rather than silently substituting anything. Reusing
-the point estimate as a zero-variance replicate whenever an i.i.d. draw comes back
-single-class would narrow the i.i.d. path artificially rather than report the sampling
-variance honestly. Neither the stratified default nor the redraw rule makes CIs uniformly
-wider or narrower; both make the reported interval
-mean what it claims to measure.
+**Plain i.i.d. resampling is the default.** Each replicate draws \( n \) rows from all the
+data, so the number of events varies from replicate to replicate exactly as it would across
+fresh samples, and the interval carries that variation. A degenerate (single-class) replicate
+is redrawn, up to 100 times before raising, rather than replaced by anything: reusing the point
+estimate as a zero-variance replicate would narrow the interval artificially.
+
+`evaluate(..., stratify=True)` resamples the negative and positive classes separately (case
+resampling within strata, the pROC-style scheme), so every replicate reproduces the observed
+class counts. That fixes the event rate at its observed value, and the interval becomes
+*conditional* on it. For metrics that move with the event rate (the Brier score, log loss,
+the calibration intercept) the event-count fluctuation is a large part of the sampling
+variance, often the dominant part on low-event-rate data, so the stratified interval is
+narrower and badly under-covers the unconditional sampling variation. In a seeded simulation
+(`docs/scripts/bootstrap_coverage_sim.py`: n=400 calibrated forecasts with p ~ Beta(1.2, 12),
+~9% events, 300 replications, `n_boot=300`) the stratified 95% intervals for the Brier score,
+calibration intercept and log loss covered the true value 34%, 41% and 54% of the time; the
+plain bootstrap's covered 94%, 95% and 92%. It remains available
+for the conditional question ("how uncertain is this metric given the observed number of
+defaults?") and keeps every replicate two-class on very rare-event data, but it is not the
+interval for "how different could this metric be on another sample of this portfolio".
 
 Bootstrap intervals for *biased* estimators still center on the biased value. A bootstrap CI
 around plain ECE quantifies its variance, not its bias, so the interval can exclude zero for a

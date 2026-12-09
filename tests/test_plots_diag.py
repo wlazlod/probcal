@@ -24,7 +24,7 @@ def test_plot_corp_draws_step_bands_and_box():
     from probcal.plots import plot_corp
 
     y, p = _data()
-    r = corp_reliability(y, p, n_resamples=20)
+    r = corp_reliability(y, p, n_boot=20)
     ax = plot_corp(r)
     assert any(ln.get_drawstyle() == "steps-post" for ln in ax.lines)
     assert len(ax.collections) >= 1  # band fill

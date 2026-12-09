@@ -15,8 +15,15 @@ your margins exactly, so nothing is lost in the round trip.
 ## Why is there no pandas/sklearn dependency?
 
 The runtime is numpy-only by design: auditable installs, no version-conflict surface, and
-results as frozen dataclasses of arrays with `as_dict()` when you want a DataFrame
-(`pd.DataFrame(result.as_dict())`).
+results as frozen dataclasses. When you want pandas, convert by the result's shape:
+
+- a result that prints as a table (a binned reliability curve, an `evaluate` report, a
+  calibrator selection report, a masterscale grade table) with `result.to_frame()`;
+- a per-grade result whose fields are arrays (`binomial_grade_test`,
+  `jeffreys_grade_test`, `hl_e_test` with grades) with `pd.DataFrame(result.as_dict())`,
+  one row per grade;
+- a scalar result (a test statistic and its p-value, a decomposition) with
+  `pd.Series(result.as_dict())`.
 
 That is not a compatibility gap. On scikit-learn >= 1.6 a bare probcal calibrator already
 *is* a valid sklearn estimator (`fit`/`predict_proba`, `get_params`/`set_params`,

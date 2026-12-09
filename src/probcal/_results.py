@@ -247,12 +247,12 @@ class GroupedMetricReport(_ResultBase):
     ----------
     pooled : MetricReport
         Report computed on the full, ungrouped data (the ``by=None`` report,
-        using ``seed`` unchanged).
+        using ``random_state`` unchanged).
     groups : tuple of str
         Sorted, stringified group labels.
     reports : tuple of MetricReport
         Per-group reports, aligned with ``groups``. Group ``i`` (in this
-        sorted order) is computed with ``seed + 1000 * i``, so results are
+        sorted order) is computed with ``random_state + 1000 * i``, so results are
         reproducible independent of the label values themselves.
     counts : numpy.ndarray
         Observation count per group, aligned with ``groups``.
@@ -346,7 +346,7 @@ class BeltResult(_ResultBase):
     grid_p, grid_logit : numpy.ndarray
         Evaluation grid on the probability and logit scales.
     levels : tuple of float
-        The two confidence levels requested (``confidence=`` argument).
+        The one or two confidence levels requested (``confidence=`` argument).
     bands : Mapping
         ``{level: (lower, upper)}`` band bounds on the probability scale,
         one entry per level in ``levels``. A read-only mapping (the result
@@ -359,7 +359,7 @@ class BeltResult(_ResultBase):
 
     grid_p: np.ndarray
     grid_logit: np.ndarray
-    levels: tuple[float, float]
+    levels: tuple[float, ...]
     bands: Mapping[float, tuple[np.ndarray, np.ndarray]]
     degree: int
     p_value: float

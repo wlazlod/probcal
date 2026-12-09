@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Self
 import numpy as np
 
 from ._math import _LOGIT_CLIP, expit, expit1, logit, logit1
+from ._registry import load
 from ._results import Interpretation, merge_interpretations
 from ._serialize import (
     JsonIO,
@@ -113,12 +114,6 @@ def shrink_interval(lo: float, hi: float, buffer_logit: float) -> tuple[float, f
     return lo_b, hi_b
 
 
-def validate_interval(lo: float, hi: float) -> None:
-    """``0 <= lo <= hi <= 1``."""
-    if not 0.0 <= lo <= hi <= 1.0:
-        raise ValueError(f"need 0 <= lo <= hi <= 1, got lo={lo}, hi={hi}")
-
-
 def prepare_interval(lo: float, hi: float, space: str, buffer_logit: float) -> tuple[float, float]:
     """The shared ``interval_inverse`` preamble: validate, then buffer ``[lo, hi]``.
 
@@ -130,7 +125,8 @@ def prepare_interval(lo: float, hi: float, space: str, buffer_logit: float) -> t
     UnattainableTargetError
         If the buffer empties the interval.
     """
-    validate_interval(lo, hi)
+    if not 0.0 <= lo <= hi <= 1.0:
+        raise ValueError(f"need 0 <= lo <= hi <= 1, got lo={lo}, hi={hi}")
     validate_space(space)
     return shrink_interval(lo, hi, buffer_logit)
 
@@ -444,8 +440,6 @@ class _FittedObject(_FittedState, JsonIO):
             the class this was called on.
         """
         if cls is BaseCalibrator:
-            from ._registry import load
-
             return load(d)  # type: ignore[return-value]
         check_payload(cls, d)
         params = cls._params_from_dict(
@@ -573,19 +567,6 @@ class BaseCalibrator(_FittedObject, ABC):
         declare their place in the tie-break by overriding this property.
         """
         return 100.0
-
-    def _stage_monotone(self, attr: str) -> bool:
-        """``is_monotone_`` read through the fitted stage ``attr``; ``True`` before fitting."""
-        stage = self.__dict__.get(attr)
-        return True if stage is None else bool(stage.is_monotone_)
-
-    def _stage_rank(self, attr: str, prefit: object = None) -> float:
-        """``complexity_rank`` read through the fitted stage ``attr``.
-
-        Before fitting, read through ``prefit`` instead (100.0 when ``None``).
-        """
-        stage = self.__dict__.get(attr, prefit)
-        return 100.0 if stage is None else float(getattr(stage, "complexity_rank", 100.0))
 
     def interval_inverse(
         self,

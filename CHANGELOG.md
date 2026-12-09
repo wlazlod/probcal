@@ -7,6 +7,93 @@ Each release opens with a short summary; the itemized entries sit under *Details
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-09
+
+A fix-and-consistency release. `reliability_smooth` and `validation_report` no longer crash on
+narrow score ranges, Venn-Abers and weighted LOESS handle extreme weights, and monitor grades
+given as an array survive a save/load. `evaluate` now defaults to the plain bootstrap
+(`stratify=False`), whose intervals cover at the nominal rate. Parameter names are unified
+across the public API; the old names keep working with a `DeprecationWarning` until 0.5.0.
+Apart from the items below, results and payloads are bit-identical to 0.4.1.
+
+<details markdown="1">
+<summary>Details</summary>
+
+### Changed
+
+- **`metrics.evaluate` defaults to `stratify=False`.** A stratified bootstrap fixes the class
+  counts, so its intervals for event-rate-dependent metrics (Brier score, log loss, calibration
+  intercept) are conditional on the observed event rate. In a seeded simulation
+  (`docs/scripts/bootstrap_coverage_sim.py`: n=400, p ~ Beta(1.2, 12) so ~9% events, calibrated
+  outcomes, 300 replications, `n_boot=300`) the stratified 95% intervals covered the true value
+  34–54% of the time (Brier 34%, intercept 41%, log loss 54%), against 92–95% for the plain
+  bootstrap. `stratify=True` remains available for the conditional interval. Intervals from
+  `evaluate`, `evaluate(by=...)` and `validation_report` change; point estimates do not.
+- **Unified parameter names:** `random_state` for every RNG seed, `confidence` for every
+  confidence level, `n_boot` for every resample count, `grades` for every per-observation
+  grade-label array, `scoring` for the scoring rule and `X`/`y` for the data a scorecard is
+  calibrated on. Error messages use the new names.
+- **One label rule everywhere:** an input mixing a string label with a non-string label of the
+  same key (`"1"` next to `1` or `1.0`) raises `ValueError` in the grade tests,
+  `SegmentedCalibrator` (`segments=`) and `CalibrationMonitor.update`, as `evaluate(by=...)`
+  already did; these used to merge the two silently.
+- `curves.calibration_belt(confidence=...)` accepts a single float (one band) as well as a tuple
+  of one or two levels; `plot_belt` draws one or two bands.
+- `CalibrationMonitor(grades=[...]).grades` is stored as a tuple of plain Python labels
+  (payloads and fingerprints are unchanged).
+- `logit` is typed with overloads (scalar `float` in, `numpy.float64` out), and
+  `CalibrationMonitor.apply_recommendation` is annotated `-> AppliedAction`.
+
+### Deprecated
+
+Each old keyword still works until 0.5.0: it emits a `DeprecationWarning` and is forwarded
+unchanged; passing both names raises `TypeError`.
+
+- `report.validation_report(seed=)` → `random_state=`
+- `moc_offset(level=)` and `moc_offset_from_counts(level=)` → `confidence=`
+- `corp_reliability(n_resamples=)` → `n_boot=`
+- `CalibrationMonitor.update(grade=)` → `grades=` (same position)
+- `plots.plot_mcb_dsc(score=)` → `scoring=`
+- `integrations.optbinning.calibrate_scorecard(X_cal=, y_cal=)` → `X=`, `y=` (same positions)
+
+### Fixed
+
+- `reliability_smooth` and `validation_report` no longer raise "fp and xp are not of the same
+  length" when the kernel is wider than the logit lattice (narrow score range, or very few
+  points). Results that computed before are bit-identical.
+- `VennAbersCalibrator` and `CrossVennAbersCalibrator` no longer raise `ZeroDivisionError` when
+  a weight is too small to change the cumulative weight (e.g. weights `1e8` and `1e-9`): such a
+  point is merged into its neighbour, which moves fitted values by less than `1e-4` (here
+  ~5e-10). When the weight ratio exceeds float64 precision so that rounding in the cumulative
+  weight sums could move a fitted value by more than `1e-4` (e.g. weights `1e16, 1, 1, 1`,
+  which used to return silently wrong intervals), `fit` raises `ValueError` instead.
+  Every other fit is bit-identical to 0.4.1.
+- Weighted LOESS solves the local line about the window's weighted mean, so extreme weight
+  ratios no longer cancel catastrophically (an error of up to 5.6 at a 1e16 ratio, now ~1e-14).
+  Non-unit weighted fits move in their last bits; unweighted and equal-weight fits are
+  bit-identical.
+- `CalibrationMonitor(grades=np.array([...]))` stores plain Python labels, so `to_json` /
+  `from_json` round-trips them; before, the reloaded monitor had corrupted grades. Payloads
+  saved by 0.4.1 load with their grades.
+- **Notes on 0.4.1 label keying**, missing from the 0.4.1 notes: `order=` given as
+  `str(float)` labels such as `"1.0"` does not match float grades (use `"1"` or the labels
+  themselves), and Masterscales built in code with float names fingerprint differently than
+  in 0.4.0 (saved payloads are unaffected).
+
+### Added
+
+- `probcal.metrics.MetricReport` is exported, and `probcal.curves` declares `__all__`
+  (including `ecce_curve` and `EcceCurve`).
+
+### Documentation
+
+- Corrected: `AuditReport` has no fingerprint; hard-coded metric counts removed; the shared
+  metric signature is qualified; the FAQ's pandas conversion works for scalar results; the
+  serialization page lists the full registry; the Calibrators API page no longer renders
+  internal helpers; docstrings link the public sample-weight section.
+
+</details>
+
 ## [0.4.1] - 2026-11-27
 
 A consolidation release. Repeated validation, bootstrap, binning, serialization and
@@ -761,7 +848,8 @@ First public release on PyPI: thirteen binary calibrators from Platt to Venn–A
 
 </details>
 
-[Unreleased]: https://github.com/wlazlod/probcal/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/wlazlod/probcal/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/wlazlod/probcal/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/wlazlod/probcal/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/wlazlod/probcal/compare/v0.3.5...v0.4.0
 [0.3.5]: https://github.com/wlazlod/probcal/compare/v0.3.4...v0.3.5

@@ -23,6 +23,14 @@ performance, documentation, and packaging. What it may not: public
 signatures, exported names, the calibrator protocol, and the ability to
 read every schema-1 artifact written by probcal 0.3.4 or later.
 
+One signature change is allowed in a patch release: renaming a keyword
+argument behind a deprecation shim. The old name keeps working, emits a
+`DeprecationWarning` and is forwarded unchanged until the next minor
+release removes it; passing both names raises `TypeError`. Runtime
+behaviour is unchanged, but the annotated signature carries only the new
+name, so static type checkers (mypy, pyright) flag calls that still use
+the old one.
+
 ## Public surface
 
 The public API is exactly the export lists below; anything prefixed with
@@ -41,11 +49,15 @@ The public API is exactly the export lists below; anything prefixed with
   (`calibrated_interval_to_raw`, `calibrated_bands_to_raw`,
   `build_masterscale`), attribution repair, `make_pd_portfolio`,
   `expit`/`logit`, and the `metrics`/`monitor` submodules.
-- `probcal.metrics.__all__`: the 47-symbol metric catalog (proper
+- `probcal.metrics.__all__`: the metric catalog (proper
   scores, binned and binning-free calibration errors, per-grade backtests,
   the mixture-LR grade e-test, Pluto-Tasche most-prudent PDs, Jeffreys
   upper masterscale bands, the recalibration-regression framework, SKCE,
-  `evaluate`).
+  `evaluate` and its `MetricReport`/`GroupedMetricReport` results).
+- `probcal.curves.__all__`: the reliability-curve builders
+  (`reliability_binned`, `reliability_loess`, `reliability_spline`,
+  `reliability_smooth`, `corp_reliability`), `calibration_belt`, and the
+  ECCE walk (`ecce_curve`, `EcceCurve`).
 - `probcal.monitor.__all__`: `CalibrationMonitor`, `MonitorStep`,
   `MonitorReport`, `AppliedAction`, `moc_offset`, `moc_offset_from_counts`.
 - `probcal.sklearn.__all__` (extra `probcal[sklearn]`): `SklearnCalibrator`,
@@ -78,7 +90,17 @@ and the changelog. Behavioral changes that alter numbers ship with a
 detailed changelog entry and, where feasible, a parameter that
 recovers the old values.
 
-There are no pending deprecations.
+Pending deprecations, all removed in 0.5.0 (each old keyword warns and is
+forwarded to the new one):
+
+| Deprecated | Replacement |
+| --- | --- |
+| `report.validation_report(seed=)` | `random_state=` |
+| `monitor.moc_offset(level=)`, `monitor.moc_offset_from_counts(level=)` | `confidence=` |
+| `curves.corp_reliability(n_resamples=)` | `n_boot=` |
+| `CalibrationMonitor.update(grade=)` | `grades=` (same position) |
+| `plots.plot_mcb_dsc(score=)` | `scoring=` |
+| `integrations.optbinning.calibrate_scorecard(X_cal=, y_cal=)` | `X=`, `y=` (same positions) |
 
 The changelog lists every release that adds or removes a deprecation.
 

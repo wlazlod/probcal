@@ -7,8 +7,8 @@ Pure numpy + stdlib. Special functions are hand-rolled (continued fractions, ser
 
 import math
 import warnings
-from collections.abc import Callable, Iterator, Sequence
-from typing import NamedTuple
+from collections.abc import Callable, Iterator
+from typing import NamedTuple, overload
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
@@ -22,7 +22,11 @@ _CF_MAX_ITER = 500
 # ------------------------------------------------------------------ logit / expit
 
 
-def logit(p: object) -> np.ndarray:
+@overload
+def logit(p: float) -> np.float64: ...  # type: ignore[overload-overlap]
+@overload
+def logit(p: object) -> np.ndarray: ...
+def logit(p: object) -> np.ndarray | np.float64:
     """Log-odds of ``p``, clipped to keep the output finite.
 
     Parameters
@@ -32,8 +36,9 @@ def logit(p: object) -> np.ndarray:
 
     Returns
     -------
-    numpy.ndarray
-        ``log(p / (1 - p))`` elementwise.
+    numpy.ndarray or numpy.float64
+        ``log(p / (1 - p))`` elementwise, with the shape of ``p``; a scalar
+        ``p`` gives a numpy scalar.
     """
     arr = np.clip(np.asarray(p, dtype=np.float64), EPS, 1.0 - EPS)
     return np.log(arr) - np.log1p(-arr)
@@ -683,9 +688,12 @@ def _loess_fit_sorted_vec(
     cache-resident; every window has exactly ``r`` points, so the gather is
     rectangular. ``xs`` and ``evs`` must already be sorted ascending.
     ``ws`` (sample weights aligned with ``xs``) multiplies the tricube
-    weights; the windows, the bandwidth and the singular-design guard are
-    the unweighted ones, and a window collapsed to one distinct ``x`` returns
-    the weighted mean. ``None`` is the unweighted fit.
+    weights; the windows and the bandwidth are the unweighted ones, and a
+    window collapsed to one distinct ``x`` returns the weighted mean. ``None``
+    is the unweighted fit, and all-unit ``ws`` take the same arithmetic.
+    Other weights solve the local line about the window's weighted mean
+    (:func:`_loess_centred_linear`), which stays accurate at extreme weight
+    ratios where ``sw * swxx - swx**2`` cancels.
 
     Against the per-point reference loop in ``tests/test_math.py`` the only
     intended difference is the tricube cube, taken by multiplication
@@ -693,16 +701,6 @@ def _loess_fit_sorted_vec(
     most one ulp per weight on a well-conditioned window, measured <= 4.3e-15
     absolute on fitted values over 720 portfolio configurations
     (continuous, 2-dp and 3-dp scores; frac 0.2/0.75; degree 0/1).
-
-    On a *rank-deficient* window — every non-zero tricube weight on one
-    distinct ``x``, which happens when the far half of the window lies at
-    exactly the bandwidth ``h`` — ``det`` is pure cancellation (~1e-23 rather
-    than 0) and can land on either side of the ``abs(det) < _FPMIN`` guard.
-    Such a window's local *linear* fit is undefined, so rows whose ``det`` is
-    within ``1e-9`` of ``sw * swxx`` are checked for it exactly (one distinct
-    ``x`` among the positive weights) and take the ``swy / sw`` branch (the
-    weighted mean, what the fit degenerates to) rather than dividing by
-    cancellation noise.
     """
     m = evs.shape[0]
     start = _loess_window_starts(xs, evs, r)
@@ -710,6 +708,9 @@ def _loess_fit_sorted_vec(
     windows_x = sliding_window_view(xs, r)
     windows_y = sliding_window_view(ys, r)
     windows_w = None if ws is None else sliding_window_view(ws, r)
+    # Non-unit weights: solve the local line about the window's weighted mean
+    # (unit weights keep the uncentred normal equations, matching w=None).
+    centred = ws is not None and not bool(np.all(ws == 1.0))
     block = max(1, _LOESS_BLOCK // max(r, 1))
     for lo in range(0, m, block):
         hi = min(lo + block, m)
@@ -748,11 +749,14 @@ def _loess_fit_sorted_vec(
                 xr = xw[rows]
                 lo_x = np.where(pos, xr, np.inf).min(axis=1)
                 singular[rows[lo_x == np.where(pos, xr, -np.inf).max(axis=1)]] = True
-            vals = np.where(
-                singular,
-                swy / np.maximum(sw, _FPMIN),
-                (swxx * swy - swx * swxy) / np.where(singular, 1.0, det),
-            )
+            if centred:
+                vals = _loess_centred_linear(xc, xw, yw, wts, sw, swx, swy)
+            else:
+                vals = np.where(
+                    singular,
+                    swy / np.maximum(sw, _FPMIN),
+                    (swxx * swy - swx * swxy) / np.where(singular, 1.0, det),
+                )
         # ``yw.mean(axis=1)`` is another full pass over the block; only pay it
         # when some window actually collapsed to a single distinct x.
         if degenerate.any():
@@ -764,6 +768,36 @@ def _loess_fit_sorted_vec(
             vals = np.where(degenerate, flat, vals)
         out[lo:hi] = vals
     return out
+
+
+def _loess_centred_linear(
+    xc: np.ndarray,
+    xw: np.ndarray,
+    yw: np.ndarray,
+    wts: np.ndarray,
+    sw: np.ndarray,
+    swx: np.ndarray,
+    swy: np.ndarray,
+) -> np.ndarray:
+    """Weighted local-linear fit at ``xc = 0``, centred on the weighted mean.
+
+    ``ybar + slope * (0 - xbar)`` with ``xbar = swx / sw``: the centred sums
+    avoid the cancellation in ``sw * swxx - swx**2`` when the weights span
+    many orders of magnitude (there ``det`` can round to 0 or to noise, so it
+    is not used). A window whose positive weights sit on one distinct ``x``
+    (checked exactly) has no local line and takes the weighted mean.
+    """
+    pos = wts > 0.0
+    singular = np.where(pos, xw, np.inf).min(axis=1) >= np.where(pos, xw, -np.inf).max(axis=1)
+    sw_safe = np.maximum(sw, _FPMIN)
+    xbar = swx / sw_safe
+    ybar = swy / sw_safe
+    dx = xc - xbar[:, None]
+    wdx = wts * dx
+    sxx = (wdx * dx).sum(axis=1)
+    sxy = (wdx * (yw - ybar[:, None])).sum(axis=1)
+    flat = singular | (sxx <= 0.0)
+    return np.where(flat, ybar, ybar - xbar * (sxy / np.where(flat, 1.0, sxx)))
 
 
 def _tie_means(
@@ -1021,41 +1055,14 @@ def quantile_grid(p: np.ndarray, size: int) -> np.ndarray:
     return np.linspace(float(np.quantile(p, 0.005)), float(np.quantile(p, 0.995)), size)
 
 
-def bootstrap_indices(
-    rng: np.random.Generator,
-    n: int,
-    n_boot: int,
-    *,
-    strata: Sequence[np.ndarray] | None = None,
-    accept: Callable[[np.ndarray], bool] | None = None,
-    reject_msg: str = "100 consecutive bootstrap draws rejected",
-) -> Iterator[np.ndarray]:
-    """Case-resampling bootstrap: one with-replacement index array per replicate.
+def bootstrap_indices(rng: np.random.Generator, n: int, n_boot: int) -> Iterator[np.ndarray]:
+    """Case-resampling bootstrap: ``rng.integers(0, n, n)`` per replicate, in a fixed draw order.
 
-    Each replicate is ``rng.integers(0, n, n)``; with ``strata`` it is the
-    concatenation, in the given order, of an independent draw of
-    ``len(s)`` indices from each stratum ``s``. The draw order is fixed, so a
-    seeded ``rng`` reproduces the same replicates every time.
-
-    A resample may hold a single outcome class. Callers choose one of four
-    explicit policies: *keep* it (the default here; the statistic is defined
-    on every resample: kernel rates, PAV fits, Murphy scores); *avoid* it by
-    stratifying on the class (``strata``, ``metrics.evaluate``'s default);
-    *redraw* it (``accept`` returns ``False``; up to 100 consecutive draws,
-    then ``RuntimeError(reject_msg)``; ``evaluate(stratify=False)``); or
-    *skip* it in the caller's own loop (the monitor's slope CI).
+    A replicate may hold a single outcome class; callers that need both
+    classes stratify or redraw themselves (``metrics.evaluate``) or skip it.
     """
     for _ in range(n_boot):
-        for _attempt in range(100):
-            if strata is None:
-                idx = rng.integers(0, n, n)
-            else:
-                idx = np.concatenate([s[rng.integers(0, len(s), len(s))] for s in strata])
-            if accept is None or accept(idx):
-                break
-        else:
-            raise RuntimeError(reject_msg)
-        yield idx
+        yield rng.integers(0, n, n)
 
 
 def percentile_band(samples: object, a: float) -> tuple[np.ndarray, np.ndarray]:

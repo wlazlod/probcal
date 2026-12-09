@@ -40,7 +40,7 @@ is an offset, not a refit.
 
 **Offset.** A rigid shift on the logit scale, `LogitOffset`, applied after the
 calibration map and kept as its own auditable stage. `audit_report()` records
-the mean, the guardrails, a timestamp, and a fingerprint before and after.
+the mean and the guardrails before and after, and a timestamp.
 
 **Guardrails.** `calibration_guardrails`: the logit-scale calibration slope
 (accepted in `[0.9, 1.1]`), the intercept (accepted within `±0.1`), and

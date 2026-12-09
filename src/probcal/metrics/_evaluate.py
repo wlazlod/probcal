@@ -1,15 +1,14 @@
 """``evaluate``: the metric catalog with seeded bootstrap confidence intervals."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from typing import overload
 
 import numpy as np
 
 from .._labels import grade_keys
-from .._math import bootstrap_indices, percentile_band
+from .._math import percentile_band
 from .._results import GroupedMetricReport, MetricReport
-from .._validation import validate_nonneg_int
-from ._common import _prep
+from .._validation import validate_nonneg_int, validate_ypw
 from .binned import _ece_family, ece_sweep
 from .regression import calibration_intercept, calibration_slope
 from .scores import brier_score, brier_skill_score, log_loss
@@ -96,7 +95,7 @@ def evaluate(
     n_boot: int = 1000,
     random_state: int = 42,
     metrics: Sequence[str] | None = None,
-    stratify: bool = True,
+    stratify: bool = False,
     by: None = None,
 ) -> MetricReport: ...
 
@@ -110,7 +109,7 @@ def evaluate(
     n_boot: int = 1000,
     random_state: int = 42,
     metrics: Sequence[str] | None = None,
-    stratify: bool = True,
+    stratify: bool = False,
     by: object,
 ) -> GroupedMetricReport: ...
 
@@ -123,7 +122,7 @@ def evaluate(
     n_boot: int = 1000,
     random_state: int = 42,
     metrics: Sequence[str] | None = None,
-    stratify: bool = True,
+    stratify: bool = False,
     by: object = None,
 ) -> MetricReport | GroupedMetricReport:
     """Full metric report with seeded bootstrap percentile confidence intervals.
@@ -135,7 +134,7 @@ def evaluate(
     sample_weight : array_like or None
         Positive observation weights (resampled together with the
         observations); see the weight convention in
-        :mod:`probcal.metrics._common`.
+        ``docs/concepts/metrics.md#sample-weights``.
     n_boot : int
         Case-resampling bootstrap replicates (percentile CIs at 2.5/97.5).
         ``0`` skips the bootstrap: point estimates only, CI bounds ``nan``.
@@ -146,19 +145,19 @@ def evaluate(
         catalog. The report follows catalog order regardless of the order
         given here.
     stratify : bool
-        If ``True`` (default), each bootstrap replicate resamples the
-        negative and positive classes separately (case resampling within
-        strata), preserving the observed class counts exactly — the
-        pROC-style default. This conditions the CI on the observed class
-        balance: it removes the additional variance a plain i.i.d. bootstrap
-        picks up from the replicate-to-replicate event *count* fluctuating,
-        and it makes every replicate well-defined (never a single-class
-        resample) on rare-event data, at the cost of not propagating
-        sampling variance in the event rate itself. ``y`` must already
-        contain both classes (checked unconditionally, independent of this
-        flag). If ``False``, replicates draw i.i.d. from all ``n`` rows; a
-        degenerate (single-class) draw is redrawn up to 100 times before
-        raising ``RuntimeError``.
+        If ``False`` (default), replicates draw i.i.d. from all ``n`` rows,
+        so the event count varies from replicate to replicate and the CIs
+        carry the sampling variation of the event rate; a degenerate
+        (single-class) draw is redrawn up to 100 times before raising
+        ``RuntimeError``. If ``True``, each replicate resamples the negative
+        and positive classes separately (case resampling within strata),
+        preserving the observed class counts exactly (pROC-style). The CIs
+        are then conditional on the observed event rate: for metrics that
+        depend on it (Brier score, log loss, calibration intercept) they are
+        narrower than, and under-cover, the unconditional sampling
+        variation. Use it when that conditional interval is the one wanted,
+        or to keep every replicate two-class on very rare-event data. ``y``
+        must contain both classes either way.
     by : array_like or None, keyword-only
         Optional group labels, one per observation (same length as ``y``).
         ``None`` (default) is the plain report above, unchanged. Otherwise
@@ -255,24 +254,14 @@ def _evaluate(
     else:
         names = _METRIC_CATALOG
 
-    y_arr, p_arr, w_arr = _prep(y, p, sample_weight)
+    y_arr, p_arr, w_arr = validate_ypw(y, p, sample_weight)
     point = _point_metrics(y_arr, p_arr, w_arr, names)
     values = np.array([point[k] for k in names])
     if n_boot == 0:
         nan = np.full(len(names), np.nan)
         return MetricReport(names=names, values=values, ci_low=nan, ci_high=nan.copy())
 
-    # _prep -> validate_binary_y already rejects single-class y unconditionally
-    # (both strata are therefore guaranteed non-empty here).
-    draws = bootstrap_indices(
-        np.random.default_rng(random_state),
-        len(y_arr),
-        n_boot,
-        strata=(np.flatnonzero(y_arr == 0), np.flatnonzero(y_arr == 1)) if stratify else None,
-        accept=None if stratify else lambda idx: bool(y_arr[idx].min() != y_arr[idx].max()),
-        reject_msg="100 consecutive degenerate (single-class) bootstrap draws; "
-        "pass stratify=True or supply more data",
-    )
+    draws = _class_draws(np.random.default_rng(random_state), y_arr, n_boot, stratify)
     boot = np.empty((n_boot, len(names)))
     for b, idx in enumerate(draws):
         # One stable sort per replicate, shared by the LOESS fit and the ECCE walk.
@@ -281,6 +270,33 @@ def _evaluate(
         boot[b] = [pm[k] for k in names]
     ci_low, ci_high = percentile_band(boot, 0.025)
     return MetricReport(names=names, values=values, ci_low=ci_low, ci_high=ci_high)
+
+
+def _class_draws(
+    rng: np.random.Generator, y: np.ndarray, n_boot: int, stratify: bool
+) -> Iterator[np.ndarray]:
+    """Bootstrap index arrays that always hold both classes.
+
+    ``stratify=True`` concatenates an independent with-replacement draw from
+    each class (non-empty: single-class ``y`` is rejected upstream);
+    ``stratify=False`` redraws a single-class replicate, up to 100 times in a
+    row, then raises ``RuntimeError``.
+    """
+    strata = (np.flatnonzero(y == 0), np.flatnonzero(y == 1))
+    for _ in range(n_boot):
+        if stratify:
+            yield np.concatenate([s[rng.integers(0, len(s), len(s))] for s in strata])
+            continue
+        for _attempt in range(100):
+            idx = rng.integers(0, len(y), len(y))
+            if y[idx].min() != y[idx].max():
+                break
+        else:
+            raise RuntimeError(
+                "100 consecutive degenerate (single-class) bootstrap draws; "
+                "pass stratify=True or supply more data"
+            )
+        yield idx
 
 
 def _group_rows(by: object, n: int) -> tuple[tuple[str, ...], list[np.ndarray]]:
@@ -294,15 +310,6 @@ def _group_rows(by: object, n: int) -> tuple[tuple[str, ...], list[np.ndarray]]:
     if len(keys) != n:
         raise ValueError(f"by must have the same length as y ({n}), got {len(keys)}")
     names, inv = np.unique(keys, return_inverse=True)
-    if not (isinstance(by, np.ndarray) and by.dtype != object):  # only these can mix types
-        is_str = [isinstance(v, str) for v in by]  # type: ignore[attr-defined]
-        n_str = np.bincount(inv, weights=is_str, minlength=len(names))
-        mixed = (n_str > 0) & (n_str < np.bincount(inv, minlength=len(names)))
-        if mixed.any():
-            raise ValueError(
-                f"by: group {str(names[mixed][0])!r} mixes string and non-string labels; "
-                "convert the labels to one type first"
-            )
     return tuple(names.tolist()), [np.flatnonzero(inv == j) for j in range(len(names))]
 
 

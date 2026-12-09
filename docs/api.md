@@ -5,8 +5,9 @@ every module renders too slowly to use):
 
 - [Calibrators](api/calibrators.md): the base contract and all thirteen calibrators.
 - [Metrics and tests](api/metrics.md): the full `probcal.metrics` catalog and `evaluate`.
-- [Tools](api/tools.md): offset, wrapper, selection, curves, plots, attribution,
-  thresholds, datasets, `Chain`, the monitor, and the `expit`/`logit` helpers.
+- [Tools](api/tools.md): offset, wrapper, selection, curves, plots, the validation
+  report, attribution, thresholds, datasets, `Chain`, the monitor, the
+  masterscale, and the `expit`/`logit` helpers.
 - [Integrations](api/integrations.md): the scikit-learn adapter (`probcal.sklearn`)
   and optbinning scorecards (`probcal.integrations.optbinning`).
 

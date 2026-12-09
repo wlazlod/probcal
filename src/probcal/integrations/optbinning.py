@@ -24,6 +24,7 @@ except ImportError as exc:  # pragma: no cover - exercised only without the extr
 from .._math import logit
 from .._protocol import CalibratorProtocolMixin
 from .._serialize import JsonIO, canonical_json, check_payload, encode_value, envelope, sha256_hex
+from .._validation import renamed_kwargs
 from ..base import BaseCalibrator, clone_unfitted
 from ..masterscale import Masterscale
 from ..parametric import BetaCalibrator
@@ -238,10 +239,11 @@ class CalibratedScorecard(JsonIO, CalibratorProtocolMixin):
         return _table_fingerprint(self.scorecard_.table(style="detailed"))  # type: ignore[attr-defined]
 
 
+@renamed_kwargs(X_cal="X", y_cal="y")
 def calibrate_scorecard(
     scorecard: object,
-    X_cal: object,
-    y_cal: object,
+    X: object,
+    y: object,
     *,
     calibrator: BaseCalibrator | None = None,
     sample_weight: object = None,
@@ -252,7 +254,7 @@ def calibrate_scorecard(
     ----------
     scorecard : optbinning.Scorecard
         Fitted scorecard with ``predict_proba``, ``score``, and ``table``.
-    X_cal, y_cal : array_like
+    X, y : array_like
         Held-out calibration data (never the scorecard's training data —
         see the data-splitting chapter).
     calibrator : BaseCalibrator or None, keyword-only
@@ -264,7 +266,7 @@ def calibrate_scorecard(
     -----
     UserWarning
         When the points are not affine in log-odds (``rounding=True``), or
-        the scorecard's probability is constant on ``X_cal`` (the points map
+        the scorecard's probability is constant on ``X`` (the points map
         is then unidentifiable); ``points_affine_coeffs_`` is ``None`` in
         both cases.
 
@@ -277,10 +279,10 @@ def calibrate_scorecard(
     """
     proto = calibrator if calibrator is not None else BetaCalibrator()
     cal = cast(BaseCalibrator, clone_unfitted(proto))
-    p_model = np.asarray(scorecard.predict_proba(X_cal))[:, 1]  # type: ignore[attr-defined]
-    cal.fit(p_model, y_cal, sample_weight=sample_weight)
+    p_model = np.asarray(scorecard.predict_proba(X))[:, 1]  # type: ignore[attr-defined]
+    cal.fit(p_model, y, sample_weight=sample_weight)
 
-    points = np.asarray(scorecard.score(X_cal), dtype=np.float64)  # type: ignore[attr-defined]
+    points = np.asarray(scorecard.score(X), dtype=np.float64)  # type: ignore[attr-defined]
     z = logit(p_model)
     coeffs: tuple[float, float] | None = None
     if np.ptp(z) == 0.0:
@@ -290,7 +292,7 @@ def calibrate_scorecard(
             "the scorecard assigns one probability to every calibration row; the "
             "points-to-log-odds map is unidentifiable and masterscale is unavailable",
             UserWarning,
-            stacklevel=2,
+            stacklevel=3,  # past the renamed_kwargs wrapper
         )
         return CalibratedScorecard(scorecard, cal, coeffs)
     b_pts, a_pts = np.polyfit(z, points, 1)
@@ -302,7 +304,7 @@ def calibrate_scorecard(
             "e.g. rounding=True); masterscale is unavailable — falling back to "
             "interval_inverse on the raw probability",
             UserWarning,
-            stacklevel=2,
+            stacklevel=3,  # past the renamed_kwargs wrapper
         )
         coeffs = None
     return CalibratedScorecard(scorecard, cal, coeffs)

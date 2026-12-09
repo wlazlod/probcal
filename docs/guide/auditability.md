@@ -18,7 +18,7 @@ these files, what can I re-derive myself?*
 | `MonitorStep` / `MonitorReport` | Anytime-valid evidence: per batch `e_global`, `p_anytime`, `alarm`, `delta_ci`, `delta_hat`, `slope_hat`, per-grade e-values; per report `alarm_at`, `onset_label`, `recommendation`, `reasoning` | Reload `monitor.json` and reproduce the trajectory batch for batch. The alarm rule is a threshold on a martingale, so it can be re-checked by hand: alarm when `e_global >= 1/alpha` |
 | `AppliedAction.audit` | What was changed, when, and on what evidence: `alarm_at`, `onset_label`, `delta`, `se`, `old_monitor_fingerprint`, `new_monitor_fingerprint`, `offset_fingerprint`, `old_target_fingerprint`, `new_target_fingerprint`, with `window` naming the batches the estimate used | Re-estimate the offset from the named window and compare `delta`; check the old-target fingerprint against the calibrator that was actually deployed before the change |
 | treecf certificate + `check_certificate(cert, calibrator=...)` | That a recourse recommendation was computed against *this* calibrator: the certificate's calibrated-target block carries `{embedded, fingerprint, type, buffer_logit}` | Load the calibrator from its probcal JSON, match `fingerprint()` against the certificate, then let treecf re-check the stored `lo`/`hi` against the stored raw interval ([treecf guide](treecf.md)) |
-| `validation_report(...)` | The assembled pack: reliability, metrics, CORP decomposition, grade backtests, grouped evaluation, monitoring trajectory, calibrator appendix, in one self-contained HTML file with no external requests and no scripts | Re-run with the same inputs and `seed`: the document is byte-identical apart from its single `Generated ... UTC` line (pinned by `tests/test_report.py`) |
+| `validation_report(...)` | The assembled pack: reliability, metrics, CORP decomposition, grade backtests, grouped evaluation, monitoring trajectory, calibrator appendix, in one self-contained HTML file with no external requests and no scripts | Re-run with the same inputs and `random_state`: the document is byte-identical apart from its single `Generated ... UTC` line (pinned by `tests/test_report.py`) |
 
 The chain these form is short and each link is a hash: the report names a
 calibrator fingerprint, the calibrator JSON reproduces that fingerprint
@@ -97,7 +97,7 @@ pack = pathlib.Path(tempfile.mkdtemp())
 cal.to_json(pack / "calibrator.json")
 mon.to_json(pack / "monitor.json")                # mon: the deployed monitor
 validation_report(y_cal, cal.predict_proba(s_cal), calibrator=cal, monitor=mon,
-                  grades=grades, n_boot=20, seed=42, path=pack / "validation.html")
+                  grades=grades, n_boot=20, random_state=42, path=pack / "validation.html")
 
 # --- the reviewer's side: nothing but the three files -------------------
 loaded = BaseCalibrator.from_json(pack / "calibrator.json")

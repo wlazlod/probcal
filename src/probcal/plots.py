@@ -552,7 +552,7 @@ def _plot_reliability_faceted(
 
 
 def plot_belt(belt: BeltResult, *, scale: str = "probability", ax: Any = None) -> Any:
-    """GiViTI-style calibration belt with 80/95% bands and the test p-value.
+    """GiViTI-style calibration belt: one band per level, and the test p-value.
 
     Parameters
     ----------
@@ -579,7 +579,8 @@ def plot_belt(belt: BeltResult, *, scale: str = "probability", ax: Any = None) -
         x = belt.grid_logit if scale == "logit" else belt.grid_p
         _identity(ax, x, label=None)
         # Widest level first so the narrower band sits on top of it.
-        for level, alpha in zip(sorted(belt.levels, reverse=True), (0.2, 0.35), strict=True):
+        alphas = (0.2, 0.35)[-len(belt.levels) :]
+        for level, alpha in zip(sorted(belt.levels, reverse=True), alphas, strict=True):
             lo, hi = belt.bands[level]
             ax.fill_between(x, _band(lo), _band(hi), color=_BLUE, alpha=alpha, label=f"{level:.0%}")
         ax.set_title(f"calibration belt (degree {belt.degree}, p = {belt.p_value:.3g})")

@@ -55,6 +55,7 @@ from .metrics.smooth import (
     _lattice_kernel_smooth,
     _smece_solve,
 )
+from .spline import SplineCalibrator
 
 _Z_95 = 1.959963984540054
 
@@ -179,8 +180,6 @@ def reliability_spline(
         Grid coordinates (probability and logit scale) and the smoothed
         event rate at each point.
     """
-    from .spline import SplineCalibrator
-
     y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     cal = SplineCalibrator()
     cal.fit(p_arr, y_arr, sample_weight=w)

@@ -14,7 +14,9 @@ from .._registry import load, register
 from .._serialize import JsonIO, check_payload, envelope
 from .._validation import validate_level, validate_ypw
 from ..base import constructor_params
-from ..offset import LogitOffset
+from ..chain import Chain
+from ..offset import LogitOffset, estimate_offset
+from ..wrapper import CalibratedModel
 from ._monitor import CalibrationMonitor, MonitorReport
 
 
@@ -228,10 +230,6 @@ def _audit(
 
 def apply_recommendation(mon: CalibrationMonitor, target: object = None) -> "AppliedAction":
     """Implementation of :meth:`CalibrationMonitor.apply_recommendation` (see there)."""
-    from ..chain import Chain
-    from ..offset import estimate_offset
-    from ..wrapper import CalibratedModel
-
     if target is not None and not isinstance(target, (Chain, CalibratedModel)):
         raise TypeError(
             f"target must be None, a Chain, or a CalibratedModel, got {type(target).__name__}"
@@ -395,8 +393,6 @@ class AppliedAction(JsonIO):
 
         def load_composed(cd: dict) -> object:
             if cd.get("class") == "CalibratedModel":
-                from ..wrapper import CalibratedModel
-
                 return CalibratedModel.from_dict(cd, model=model)
             return load(cd)
 

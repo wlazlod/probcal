@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Self
 import numpy as np
 
 from ._math import _LOGIT_CLIP, expit, expit1, logit, logit1
+from ._registry import load
 from ._results import Interpretation, merge_interpretations
 from ._serialize import (
     JsonIO,
@@ -444,8 +445,6 @@ class _FittedObject(_FittedState, JsonIO):
             the class this was called on.
         """
         if cls is BaseCalibrator:
-            from ._registry import load
-
             return load(d)  # type: ignore[return-value]
         check_payload(cls, d)
         params = cls._params_from_dict(

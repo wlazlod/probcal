@@ -266,6 +266,14 @@ def test_belt_bands_follow_requested_levels() -> None:
     assert np.all(wide.bands[0.99][1] >= std.bands[0.95][1] - 1e-12)
 
 
+def test_belt_scalar_confidence_is_one_band() -> None:
+    y, p = _calibrated(3000)
+    one = calibration_belt(y, p, confidence=0.9)
+    two = calibration_belt(y, p, confidence=(0.8, 0.9))
+    assert one.levels == (0.9,) and list(one.bands) == [0.9]
+    np.testing.assert_array_equal(one.bands[0.9][0], two.bands[0.9][0])
+
+
 def test_reliability_loess_uses_weights() -> None:
     # Regression (MET-28): sample_weight was validated and then ignored.
     y, p = _calibrated(3000)

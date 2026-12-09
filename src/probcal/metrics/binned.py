@@ -15,9 +15,8 @@ import numpy as np
 
 from .._math import chi2_sf
 from .._results import _ResultBase
-from .._validation import validate_choice, validate_nonneg_int, validate_positive_int
+from .._validation import validate_choice, validate_nonneg_int, validate_positive_int, validate_ypw
 from ._binstats import BinStats, bin_stats
-from ._common import _prep
 
 
 def _shares_gaps(bs: BinStats, w_total: float) -> tuple[np.ndarray, np.ndarray]:
@@ -71,7 +70,7 @@ def ece(
     float
         Weighted binned calibration error under the chosen norm.
     """
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     bs = bin_stats(y_arr, p_arr, w, n_bins, strategy)
     return _reduce(*_shares_gaps(bs, float(w.sum())), norm)
 
@@ -112,7 +111,7 @@ def ece_debiased(
     float
         Bias-corrected calibration error.
     """
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     return _debiased(bin_stats(y_arr, p_arr, w, n_bins, strategy), w)
 
 
@@ -195,7 +194,7 @@ def ece_sweep(
     """
     validate_choice("rule", rule, _SWEEP_RULES)
     cap = validate_positive_int(max_bins, "max_bins")
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     bs = bin_stats(y_arr, p_arr, w, _sweep_best_b(y_arr, p_arr, w, cap, rule), "mass")
     return _reduce(*_shares_gaps(bs, float(w.sum())), norm)
 
@@ -275,7 +274,7 @@ def hosmer_lemeshow(
         Chi-square statistic, degrees of freedom, and p-value.
     """
     ddof = validate_nonneg_int(ddof, "ddof")
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     bs = bin_stats(y_arr, p_arr, w, n_bins, "mass", w2p=True)
     s2, s2p = bs.w2_sum, bs.w2p_sum
     assert s2p is not None

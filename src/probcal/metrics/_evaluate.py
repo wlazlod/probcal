@@ -1,15 +1,14 @@
 """``evaluate``: the metric catalog with seeded bootstrap confidence intervals."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from typing import overload
 
 import numpy as np
 
 from .._labels import grade_keys
-from .._math import bootstrap_indices, percentile_band
+from .._math import percentile_band
 from .._results import GroupedMetricReport, MetricReport
-from .._validation import validate_nonneg_int
-from ._common import _prep
+from .._validation import validate_nonneg_int, validate_ypw
 from .binned import _ece_family, ece_sweep
 from .regression import calibration_intercept, calibration_slope
 from .scores import brier_score, brier_skill_score, log_loss
@@ -255,24 +254,14 @@ def _evaluate(
     else:
         names = _METRIC_CATALOG
 
-    y_arr, p_arr, w_arr = _prep(y, p, sample_weight)
+    y_arr, p_arr, w_arr = validate_ypw(y, p, sample_weight)
     point = _point_metrics(y_arr, p_arr, w_arr, names)
     values = np.array([point[k] for k in names])
     if n_boot == 0:
         nan = np.full(len(names), np.nan)
         return MetricReport(names=names, values=values, ci_low=nan, ci_high=nan.copy())
 
-    # _prep -> validate_binary_y already rejects single-class y unconditionally
-    # (both strata are therefore guaranteed non-empty here).
-    draws = bootstrap_indices(
-        np.random.default_rng(random_state),
-        len(y_arr),
-        n_boot,
-        strata=(np.flatnonzero(y_arr == 0), np.flatnonzero(y_arr == 1)) if stratify else None,
-        accept=None if stratify else lambda idx: bool(y_arr[idx].min() != y_arr[idx].max()),
-        reject_msg="100 consecutive degenerate (single-class) bootstrap draws; "
-        "pass stratify=True or supply more data",
-    )
+    draws = _class_draws(np.random.default_rng(random_state), y_arr, n_boot, stratify)
     boot = np.empty((n_boot, len(names)))
     for b, idx in enumerate(draws):
         # One stable sort per replicate, shared by the LOESS fit and the ECCE walk.
@@ -281,6 +270,33 @@ def _evaluate(
         boot[b] = [pm[k] for k in names]
     ci_low, ci_high = percentile_band(boot, 0.025)
     return MetricReport(names=names, values=values, ci_low=ci_low, ci_high=ci_high)
+
+
+def _class_draws(
+    rng: np.random.Generator, y: np.ndarray, n_boot: int, stratify: bool
+) -> Iterator[np.ndarray]:
+    """Bootstrap index arrays that always hold both classes.
+
+    ``stratify=True`` concatenates an independent with-replacement draw from
+    each class (non-empty: single-class ``y`` is rejected upstream);
+    ``stratify=False`` redraws a single-class replicate, up to 100 times in a
+    row, then raises ``RuntimeError``.
+    """
+    strata = (np.flatnonzero(y == 0), np.flatnonzero(y == 1))
+    for _ in range(n_boot):
+        if stratify:
+            yield np.concatenate([s[rng.integers(0, len(s), len(s))] for s in strata])
+            continue
+        for _attempt in range(100):
+            idx = rng.integers(0, len(y), len(y))
+            if y[idx].min() != y[idx].max():
+                break
+        else:
+            raise RuntimeError(
+                "100 consecutive degenerate (single-class) bootstrap draws; "
+                "pass stratify=True or supply more data"
+            )
+        yield idx
 
 
 def _group_rows(by: object, n: int) -> tuple[tuple[str, ...], list[np.ndarray]]:

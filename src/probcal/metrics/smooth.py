@@ -13,7 +13,7 @@ import numpy as np
 
 from .._math import loess, logit, norm_sf, weighted_quantile
 from .._results import _ResultBase
-from ._common import _prep
+from .._validation import validate_ypw
 
 
 def _gauss_pdf(u: np.ndarray, sigma: float) -> np.ndarray:
@@ -209,7 +209,7 @@ def smooth_ece(
     float
         smECE: the fixed point ``sigma`` solving ``smECE(sigma) = sigma``.
     """
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     return _smece_solve(logit(p_arr), y_arr, p_arr, w, bins)[0]
 
 
@@ -305,7 +305,7 @@ def ecce(y: object, p: object, *, sample_weight: object = None) -> EcceResult:
     EcceResult
         Max and mean absolute cumulative deviation.
     """
-    return _ecce_stats(_ecce_walk(*_prep(y, p, sample_weight)))
+    return _ecce_stats(_ecce_walk(*validate_ypw(y, p, sample_weight)))
 
 
 def _ici_distances(
@@ -348,7 +348,7 @@ def _ici_family(
 def _ici_public(
     name: str, y: object, p: object, frac: float, sample_weight: object, grid_size: int | None
 ) -> float:
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     return _ici_family(y_arr, p_arr, w, (name,), frac=frac, grid_size=grid_size)[name]
 
 
@@ -544,7 +544,7 @@ def spiegelhalter_z(y: object, p: object, *, sample_weight: object = None) -> Sp
     SpiegelhalterResult
         Z statistic and two-sided p-value.
     """
-    return _spiegelhalter(*_prep(y, p, sample_weight))
+    return _spiegelhalter(*validate_ypw(y, p, sample_weight))
 
 
 def _spiegelhalter(y_arr: np.ndarray, p_arr: np.ndarray, w: np.ndarray) -> SpiegelhalterResult:

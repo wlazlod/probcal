@@ -19,14 +19,13 @@ from ._math import _LOGIT_CLIP, bisect, expit, expit1, logit, logit1
 from ._registry import register
 from ._results import Interpretation, OffsetEstimate, _ResultBase
 from ._serialize import fit_meta, utc_now
-from ._validation import validate_level, validate_scores, validate_weights
+from ._validation import validate_level, validate_scores, validate_weights, validate_ypw
 from .base import (
     UnattainableTargetError,
     _FittedObject,
     check_intersects,
     prepare_interval,
 )
-from .metrics._common import _prep
 from .metrics.regression import GuardrailReport, calibration_guardrails
 
 _DELTA_BRACKET = 40.0
@@ -360,7 +359,7 @@ def estimate_offset(y: object, p: object, *, sample_weight: object = None) -> Of
     >>> abs(est.delta - 0.5) < 3 * est.se
     True
     """
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     z = logit(p_arr)
     delta = _offset_mle(z, y_arr, w)
     q = expit(z + delta)

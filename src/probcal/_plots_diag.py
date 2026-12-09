@@ -29,9 +29,8 @@ from ._plots_common import (
     _tr,
 )
 from ._results import CorpResult, SelectionReport
-from ._validation import validate_choice, validate_positive_int
+from ._validation import validate_choice, validate_positive_int, validate_ypw
 from .metrics._binstats import bin_stats
-from .metrics._common import _prep
 from .metrics.scores import MurphyCurve, _murphy_score, _murphy_thresholds
 
 
@@ -201,7 +200,7 @@ def plot_mcb_dsc(
         ybar0: float | None = None
         for i, name in enumerate(names):
             y_i, p_i = candidates[name]
-            y_arr, p_arr, w_arr = _prep(y_i, p_i, None)
+            y_arr, p_arr, w_arr = validate_ypw(y_i, p_i, None)
             ybar = float(np.average(y_arr, weights=w_arr))
             if ybar0 is None:
                 ybar0 = ybar
@@ -320,7 +319,7 @@ def plot_attributes(
     _require_mpl()
     _check_scale(scale)
     validate_choice("method", method, ("binned", "corp"))
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     ybar = float(np.average(y_arr, weights=w))
 
     def _t(x: Any) -> np.ndarray:
@@ -433,8 +432,8 @@ def plot_murphy(
         if not all(isinstance(pr, tuple) and len(pr) == 2 for pr in (pair_a, pair_b)):
             raise ValueError(msg)
         n_boot = validate_positive_int(n_boot, "n_boot")
-        y_a, p_a, w = _prep(pair_a[0], pair_a[1], None)
-        y_b, p_b, _ = _prep(pair_b[0], pair_b[1], None)
+        y_a, p_a, w = validate_ypw(pair_a[0], pair_a[1], None)
+        y_b, p_b, _ = validate_ypw(pair_b[0], pair_b[1], None)
         if len(y_a) != len(y_b):
             raise ValueError("diff=True needs paired (y, p) of equal length")
 

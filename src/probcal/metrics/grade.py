@@ -14,12 +14,12 @@ from .._math import (
     betainc,
     clopper_pearson_lower,
     clopper_pearson_upper,
+    is_uniform,
     jeffreys_ppf,
     norm_sf,
 )
 from .._results import _ResultBase
-from .._validation import validate_weights
-from ._common import _prep, is_uniform
+from .._validation import validate_weights, validate_ypw
 
 # Re-exported so `probcal.metrics.grade.pluto_tasche` sits alongside the
 # per-grade backtests it complements; defined in `_conservative.py`.
@@ -48,7 +48,7 @@ def _grade_counts(
     y: object, p: object, grades: object, sample_weight: object, order: object
 ) -> tuple[tuple[str, ...], np.ndarray, np.ndarray, np.ndarray]:
     """Validated per-grade ``(labels, n, k, mean PD)`` for the binomial/Jeffreys tests."""
-    y_arr, p_arr, _ = _prep(y, p, None)
+    y_arr, p_arr, _ = validate_ypw(y, p, None)
     if sample_weight is not None:
         if not is_uniform(validate_weights(sample_weight, len(y_arr))):
             warnings.warn(

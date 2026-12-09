@@ -44,11 +44,11 @@ def test_murphy_curve_exact_midpoint_identity():
 
 def test_murphy_curve_dominance_after_pav_recalibration():
     from probcal._corp import corp_fit
+    from probcal._validation import validate_ypw
     from probcal.metrics import murphy_curve
-    from probcal.metrics._common import _prep
 
     y, p = _data(n=400, seed=2)
-    y_arr, p_arr, w = _prep(y, p, None)
+    y_arr, p_arr, w = validate_ypw(y, p, None)
     _, _, _, _, pav = corp_fit(y_arr, p_arr, w)
 
     curve = murphy_curve(y_arr, p_arr, thresholds=201)

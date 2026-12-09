@@ -24,6 +24,7 @@ from ._math import (
     chi2_sf,
     expit,
     irls_logistic,
+    is_uniform,
     loess,
     logit,
     quantile_grid,
@@ -37,9 +38,15 @@ from ._results import (
     _ResultBase,
 )
 from ._steps import bin_sums
-from ._validation import validate_choice, validate_level, validate_nonneg_int, validate_positive_int
+from ._validation import (
+    validate_choice,
+    validate_level,
+    validate_nonneg_int,
+    validate_positive_int,
+    validate_ypw,
+)
 from .metrics._binstats import bin_stats
-from .metrics._common import _prep, gram, is_uniform, rao_scott
+from .metrics._common import gram, rao_scott
 from .metrics.smooth import (
     Lattice,
     _ecce_walk,
@@ -86,7 +93,7 @@ def reliability_binned(
         Per-bin mean prediction, event rate, count, Wilson CI, and the
         logit-scale coordinates.
     """
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     bs = bin_stats(y_arr, p_arr, w, n_bins, strategy)
     counts = bs.n_obs
     pred_mean = bs.p_mean
@@ -138,7 +145,7 @@ def reliability_loess(
         Grid coordinates (probability and logit scale) and the smoothed
         event rate at each point.
     """
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     grid = quantile_grid(p_arr, grid_size)
     fitted = loess(p_arr, y_arr, frac=frac, xeval=grid, w=None if is_uniform(w) else w)
     rate = np.clip(fitted, 0.0, 1.0)
@@ -174,7 +181,7 @@ def reliability_spline(
     """
     from .spline import SplineCalibrator
 
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     cal = SplineCalibrator()
     cal.fit(p_arr, y_arr, sample_weight=w)
     grid = quantile_grid(p_arr, grid_size)
@@ -322,7 +329,7 @@ def reliability_smooth(
     """
     conf = validate_level(confidence, "confidence")
     n_boot = validate_nonneg_int(n_boot, "n_boot")
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     grid_p = quantile_grid(p_arr, grid_size)
     grid_logit = logit(grid_p)
     t = logit(p_arr)
@@ -449,7 +456,7 @@ def corp_reliability(
     n_resamples = validate_nonneg_int(n_resamples, "n_resamples")
     if n_resamples == 0:
         bands = None
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     lo, hi, level_b, w_b, pav = corp_fit(y_arr, p_arr, w)
     b = decompose(y_arr, p_arr, pav, w, "brier")
     ll = decompose(y_arr, p_arr, pav, w, "log_loss")
@@ -533,7 +540,7 @@ def ecce_curve(y: object, p: object, *, sample_weight: object = None) -> EcceCur
     EcceCurve
         Cumulative walk, null-envelope SD, and the max-deviation summary.
     """
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     walk = _ecce_walk(y_arr, p_arr, w, sd=True)
     assert walk.sd_null is not None
     k = int(np.argmax(np.abs(walk.cumdev)))
@@ -612,7 +619,7 @@ def calibration_belt(
     if len(levels) != 2:
         raise ValueError(f"confidence must be two levels, got {confidence!r}")
     grid_size = validate_positive_int(grid_size, "grid_size")
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     # Mean-one weights (unit weights unchanged) keep the ridge and the fit
     # tolerances on the same scale whatever the weights' scale.
     w = w / float(np.mean(w))

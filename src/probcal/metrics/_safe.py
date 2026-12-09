@@ -29,7 +29,7 @@ import numpy as np
 
 from .._math import bern_log_lr_rows, exponent_weights, logit, logsumexp, shifted_expit
 from .._results import Interpretation, _ResultBase
-from ._common import _prep
+from .._validation import validate_ypw
 from ._grades import grade_labels, resolve_order
 
 
@@ -199,7 +199,7 @@ def hl_e_test(
     >>> res.e_value > 0.0
     True
     """
-    y_arr, p_arr, w_arr = _prep(y, p, sample_weight)
+    y_arr, p_arr, w_arr = validate_ypw(y, p, sample_weight)
     g_arr, default_order = grade_labels(grades, p_arr, len(y_arr))
     grid = np.asarray(mixture_grid, dtype=np.float64)
     if grid.ndim != 1 or grid.size == 0:

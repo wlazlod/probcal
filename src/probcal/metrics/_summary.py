@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from .._results import _ResultBase
-from ._common import _prep
+from .._validation import validate_ypw
 from .regression import _intercept, _slope_fit
 from .smooth import _ici_family, _spiegelhalter
 
@@ -71,7 +71,7 @@ def reliability_summary(
     ReliabilitySummary
         Stats-box fields for the annotated reliability diagram.
     """
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     fam = _ici_family(y_arr, p_arr, w, ("ici", "e90"), grid_size=grid_size)
     return ReliabilitySummary(
         n=len(y_arr),

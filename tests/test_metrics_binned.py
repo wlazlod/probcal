@@ -4,9 +4,9 @@ import numpy as np
 import pytest
 
 from probcal._math import expit
+from probcal._validation import validate_ypw
 from probcal.datasets import make_pd_portfolio
 from probcal.metrics._binstats import bin_stats
-from probcal.metrics._common import _prep
 from probcal.metrics.binned import (
     _sweep_best_b,
     ece,
@@ -152,7 +152,7 @@ def test_ece_debiased_unit_weights_unchanged_and_per_bin_effective_counts() -> N
     # Concentrated weights shrink the effective bin counts, so the variance
     # correction grows; 0.3.x used the raw counts and ignored this.
     w = np.where(np.arange(len(y)) % 10 == 0, 50.0, 1.0)
-    yw, pw, ww = _prep(y, p, w)
+    yw, pw, ww = validate_ypw(y, p, w)
     bs = bin_stats(yw, pw, ww, 15, "mass")
     idx = np.searchsorted(np.unique(np.quantile(pw, np.linspace(0, 1, 16)[1:-1])), pw, "right")
     n_eff = np.bincount(idx, weights=ww) ** 2 / np.bincount(idx, weights=ww**2)
@@ -189,7 +189,7 @@ def _sweep_fixtures() -> list[object]:
 
 @pytest.mark.parametrize("y,p,w", _sweep_fixtures())
 def test_sweep_rules_match_reference(y: np.ndarray, p: np.ndarray, w: np.ndarray) -> None:
-    ya, pa, wa = _prep(y, p, w)
+    ya, pa, wa = validate_ypw(y, p, w)
     assert _sweep_best_b(ya, pa, wa, 100, "first_violation") == _sweep_reference(ya, pa, wa, True)
     assert _sweep_best_b(ya, pa, wa, 100, "largest") == _sweep_reference(ya, pa, wa, False)
 
@@ -200,7 +200,7 @@ def test_ece_sweep_stops_at_first_violation() -> None:
     rng = np.random.default_rng(0)
     p = expit(rng.normal(-1.5, 1.0, 500))
     y = (rng.random(500) < expit(1.1 * np.log(p / (1 - p)) + 0.1)).astype(float)
-    ya, pa, wa = _prep(y, p, None)
+    ya, pa, wa = validate_ypw(y, p, None)
     first = _sweep_best_b(ya, pa, wa, 100, "first_violation")
     largest = _sweep_best_b(ya, pa, wa, 100, "largest")
     assert first < largest

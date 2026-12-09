@@ -13,7 +13,8 @@ import numpy as np
 
 from .._math import bern_loglik, chi2_sf, expit, irls_logistic, logit
 from .._results import _ResultBase
-from ._common import _prep, rao_scott
+from .._validation import validate_ypw
+from ._common import rao_scott
 from .smooth import _spiegelhalter
 
 
@@ -37,7 +38,7 @@ def calibration_intercept(y: object, p: object, *, sample_weight: object = None)
     float
         Fitted intercept in log-odds units.
     """
-    return _intercept(*_prep(y, p, sample_weight))
+    return _intercept(*validate_ypw(y, p, sample_weight))
 
 
 def _intercept(y: np.ndarray, p: np.ndarray, w: np.ndarray) -> float:
@@ -97,7 +98,7 @@ def calibration_slope(y: object, p: object, *, sample_weight: object = None) -> 
         Fitted slope on the logit scale (``nan`` when ``logit(p)`` is
         constant).
     """
-    return float(_slope_fit(*_prep(y, p, sample_weight))[1][1])
+    return float(_slope_fit(*validate_ypw(y, p, sample_weight))[1][1])
 
 
 @dataclass(frozen=True)
@@ -172,7 +173,7 @@ def calibration_test(
     CalibrationTestResult
         Test statistic, p-value, and fitted intercept/slope.
     """
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     X, beta_hat = _slope_fit(y_arr, p_arr, w, "calibration_test")
     alpha, beta = float(beta_hat[0]), float(beta_hat[1])
 
@@ -242,7 +243,7 @@ def calibration_guardrails(
     GuardrailReport
         Slope, intercept, and Spiegelhalter-p values with pass/fail flags.
     """
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     slope = float(_slope_fit(y_arr, p_arr, w, "calibration_guardrails")[1][1])
     intercept = _intercept(y_arr, p_arr, w)
     sp = _spiegelhalter(y_arr, p_arr, w)

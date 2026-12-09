@@ -9,9 +9,8 @@ import numpy as np
 
 from .._math import bern_loglik, loess
 from .._results import _ResultBase
-from .._validation import EPS
+from .._validation import EPS, validate_ypw
 from ._binstats import bin_stats
-from ._common import _prep
 
 
 def log_loss(y: object, p: object, *, sample_weight: object = None) -> float:
@@ -33,7 +32,7 @@ def log_loss(y: object, p: object, *, sample_weight: object = None) -> float:
     float
         Weighted mean negative log-likelihood.
     """
-    return _mean_log_loss(*_prep(y, p, sample_weight))
+    return _mean_log_loss(*validate_ypw(y, p, sample_weight))
 
 
 def _mean_log_loss(y: np.ndarray, q: np.ndarray, w: np.ndarray) -> float:
@@ -63,7 +62,7 @@ def brier_score(y: object, p: object, *, sample_weight: object = None) -> float:
     float
         Weighted mean squared error.
     """
-    return _mean_brier(*_prep(y, p, sample_weight))
+    return _mean_brier(*validate_ypw(y, p, sample_weight))
 
 
 def brier_skill_score(y: object, p: object, *, sample_weight: object = None) -> float:
@@ -85,7 +84,7 @@ def brier_skill_score(y: object, p: object, *, sample_weight: object = None) -> 
     float
         Skill score relative to the weighted base rate.
     """
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     base = float(np.average(y_arr, weights=w))
     bs_ref = float(np.average((base - y_arr) ** 2, weights=w))
     bs = float(np.average((p_arr - y_arr) ** 2, weights=w))
@@ -155,7 +154,7 @@ def murphy_decomposition(
     MurphyDecomposition
         Reliability, resolution, and uncertainty terms.
     """
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     bs = bin_stats(y_arr, p_arr, w, n_bins, strategy)
     share = bs.w_sum / float(w.sum())
     y_bar = float(np.average(y_arr, weights=w))
@@ -252,7 +251,7 @@ def murphy_curve(
     >>> curve.score.shape
     (101,)
     """
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     theta = _murphy_thresholds(thresholds)
     return MurphyCurve(thresholds=theta, score=_murphy_score(y_arr, p_arr, w, theta), n=len(y_arr))
 
@@ -340,7 +339,7 @@ def logloss_calibration_refinement(
     LogLossDecomposition
         Calibration and refinement terms.
     """
-    y_arr, p_arr, w = _prep(y, p, sample_weight)
+    y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     c = np.clip(loess(p_arr, y_arr, frac=frac), EPS, 1.0 - EPS)
     kl = c * (np.log(c) - np.log(p_arr)) + (1.0 - c) * (np.log1p(-c) - np.log1p(-p_arr))
     ent = -(c * np.log(c) + (1.0 - c) * np.log1p(-c))

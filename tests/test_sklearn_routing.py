@@ -1,22 +1,21 @@
 """Sample-weight delivery through the adapter, both metadata-routing modes.
 
-What these tests pin down, verified identically on scikit-learn 1.4.2, 1.6.1
-and 1.9.0:
+What these tests pin down, verified on scikit-learn 1.4.2, 1.6.1,
+1.9.0 and 1.10.0:
 
 * With routing **enabled**, a ``Pipeline`` ending in ``SklearnCalibrator`` (with
   ``set_fit_request(sample_weight=True)``) delivers the weights into the probcal
   ``fit`` bit-for-bit.
 * With routing **enabled**, ``CalibratedClassifier`` hands the weights to the
-  base estimator's cross-validated fits when that estimator requests them, and
-  raises sklearn's ``UnsetMetadataPassedError`` when the request is unset —
-  sklearn's routing machinery has the final word, exactly as it does inside
-  ``CalibratedClassifierCV``.
+  base estimator's cross-validated fits when that estimator requests them; an
+  unset request is sklearn's call (``UnsetMetadataPassedError`` before 1.10,
+  routed by default from 1.10), exactly as inside ``CalibratedClassifierCV``.
 * With routing **disabled** (the default), ``cross_val_predict(params=...)``
   passes the weights straight to the base estimator's ``fit``; no request
   declaration is involved.
 * A base estimator whose ``fit`` has no ``sample_weight`` parameter gets exactly
   one ``UserWarning`` and unweighted inner fits; the calibrator fit stays
-  weighted. Before this fix, it raised ``TypeError`` instead.
+  weighted.
 """
 
 import warnings
@@ -30,6 +29,7 @@ from sklearn.linear_model import LogisticRegression  # noqa: E402
 from sklearn.model_selection import GridSearchCV  # noqa: E402
 from sklearn.neighbors import KNeighborsClassifier  # noqa: E402
 from sklearn.pipeline import Pipeline  # noqa: E402
+from sklearn.utils.fixes import parse_version  # noqa: E402
 
 from probcal import BetaCalibrator, make_pd_portfolio  # noqa: E402
 from probcal.sklearn import CalibratedClassifier, SklearnCalibrator  # noqa: E402
@@ -41,6 +41,7 @@ _Y = _D.y
 # Deliberately imbalanced: events weigh ~23x a non-event, so the weighted and
 # unweighted fits cannot coincide.
 _W = np.where(_Y == 1.0, 7.0, 0.3)
+_SKLEARN_ROUTES_WEIGHTS_BY_DEFAULT = parse_version(sklearn.__version__) >= parse_version("1.10")
 
 
 def _features(seed: int = 5) -> np.ndarray:
@@ -133,14 +134,21 @@ def test_grid_search_delivers_weights_to_base_and_calibrator(routing: bool) -> N
     )
 
 
-def test_routing_enabled_requires_an_explicit_request_on_the_base() -> None:
+def test_routing_enabled_leaves_an_unset_request_to_sklearn() -> None:
+    # scikit-learn < 1.10 raises for an unset request; from 1.10 on,
+    # ``sample_weight`` is requested by default and reaches the base fits.
     from sklearn.exceptions import UnsetMetadataPassedError
 
     X = _features()
     with sklearn.config_context(enable_metadata_routing=True):
-        clf = CalibratedClassifier(LogisticRegression(max_iter=200), cv=3, random_state=0)
-        with pytest.raises(UnsetMetadataPassedError):
+        clf = CalibratedClassifier(_SpyLogisticRegression(max_iter=200), cv=3, random_state=0)
+        _SpyLogisticRegression.seen = []
+        if _SKLEARN_ROUTES_WEIGHTS_BY_DEFAULT:
             clf.fit(X, _Y, sample_weight=_W)
+            assert _SpyLogisticRegression.seen and all(_SpyLogisticRegression.seen)
+        else:
+            with pytest.raises(UnsetMetadataPassedError):
+                clf.fit(X, _Y, sample_weight=_W)
 
 
 @pytest.mark.parametrize("routing", [False, True])

@@ -103,8 +103,9 @@ def _accepts_sample_weight(estimator: Any) -> bool:
     ``Pipeline`` takes ``**params`` but rejects ``sample_weight`` unless
     metadata routing is enabled. Under sklearn's metadata routing a router
     (``Pipeline``, ``GridSearchCV``, ...) counts as capable, and sklearn's
-    routing machinery has the final word: an undeclared request raises
-    ``UnsetMetadataPassedError`` instead of dropping the weights. sklearn is
+    routing machinery has the final word on an undeclared request (routed
+    by default from scikit-learn 1.10, ``UnsetMetadataPassedError`` before);
+    the weights are never dropped silently. sklearn is
     consulted only when it is already imported (a router implies it is), so
     this never imports it.
     """

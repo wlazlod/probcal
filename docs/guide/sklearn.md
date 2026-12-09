@@ -258,8 +258,10 @@ is required since the grid searches `calibrator__variant`:
 --8<-- "tests/test_sklearn_guide_snippets.py:routing_grid_search_sample_weight"
 ```
 
-An undeclared request raises sklearn's `UnsetMetadataPassedError`; the adapter
-does not soften that into a silent drop.
+An undeclared request is handled by sklearn's routing, never by the adapter:
+scikit-learn 1.10 and later request `sample_weight` by default, so the weights
+reach the base estimator; earlier versions raise `UnsetMetadataPassedError`.
+The adapter never drops the weights silently.
 
 **Base estimators that cannot take weights.** If the base estimator's `fit` has
 no `sample_weight` parameter (`KNeighborsClassifier`, for instance),

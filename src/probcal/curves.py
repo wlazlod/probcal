@@ -583,13 +583,13 @@ def calibration_belt(
 
     Where the band excludes the diagonal, the data reject calibration in
     that region. With non-uniform weights (package convention,
-    :mod:`probcal.metrics._common`) the fits maximise the weighted
+    ``docs/concepts/metrics.md#sample-weights``) the fits maximise the weighted
     likelihood, the band uses the sandwich covariance ``I**-1 J I**-1``
     with ``J = X' diag(w**2 mu (1 - mu)) X`` (the exact variance of the
     weighted score under the fitted model), the forward-selection steps
     divide each 1-df LR statistic by the added coefficient's design effect
     (sandwich over model-based variance), and the p-value is second-order
-    Rao-Scott corrected (:func:`probcal.metrics._common.rao_scott`, its
+    Rao-Scott corrected (``docs/concepts/metrics.md#sample-weights``, its
     reference distribution ``chi2`` with the corrected, possibly fractional,
     degrees of freedom). All of it is invariant to rescaling the weights;
     unit weights give the unweighted belt unchanged.
@@ -695,3 +695,15 @@ def calibration_belt(
         degree=degree,
         p_value=p_value,
     )
+
+
+__all__ = [
+    "EcceCurve",
+    "calibration_belt",
+    "corp_reliability",
+    "ecce_curve",
+    "reliability_binned",
+    "reliability_loess",
+    "reliability_smooth",
+    "reliability_spline",
+]

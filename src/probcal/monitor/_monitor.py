@@ -6,7 +6,7 @@ Statistical design, validity conditions, and references:
 
 import warnings
 from dataclasses import asdict, dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -31,6 +31,9 @@ from ._processes import (
     plug_in_delta,
     plug_in_shape,
 )
+
+if TYPE_CHECKING:
+    from ._actions import AppliedAction
 
 _RECOMMENDATION_WINDOWS = ("since_onset", "trailing")
 
@@ -648,7 +651,7 @@ class CalibrationMonitor(JsonIO):
             onset_label=onset_label,
         )
 
-    def apply_recommendation(self, target: object = None) -> Any:
+    def apply_recommendation(self, target: object = None) -> "AppliedAction":
         """Apply :meth:`report`'s recommendation once, closing the re-offset loop.
 
         ``"re-offset"``: estimates the log-odds shift by maximum likelihood

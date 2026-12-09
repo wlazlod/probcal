@@ -1,7 +1,7 @@
 """Binning-free calibration metrics: smoothECE, ECCE, ICI family, Spiegelhalter z.
 
 Theory: ``docs/concepts/metrics.md``. Sample weights follow the package
-convention in :mod:`probcal.metrics._common`.
+convention in ``docs/concepts/metrics.md#sample-weights``.
 """
 
 import math
@@ -521,7 +521,8 @@ def spiegelhalter_z(y: object, p: object, *, sample_weight: object = None) -> Sp
 
     With weights the numerator is ``sum(w (y - p) (1 - 2p))`` and the null
     variance its exact variance under calibration, ``sum(w**2 (1 - 2p)^2 p
-    (1 - p))`` (package convention, :mod:`probcal.metrics._common`): ``z``
+    (1 - p))`` (package convention, ``docs/concepts/metrics.md#sample-weights``):
+    ``z``
     is invariant to rescaling the weights and unit weights give the
     unweighted statistic. A Kish-rescaled effective sample size is not used
     because it misstates the variance when the weights vary with ``p (1 - p)``.

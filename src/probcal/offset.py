@@ -316,7 +316,8 @@ def estimate_offset(y: object, p: object, *, sample_weight: object = None) -> Of
     condition solved by ``LogitOffset(target_mean=mean_w(y))``, so ``delta`` is
     found by the same bisection root-finder (:func:`_solve_delta`, also behind
     ``probcal.monitor._processes.plug_in_delta``). Weights are relative
-    frequency weights (:mod:`probcal.metrics._common`): ``delta`` and ``se``
+    frequency weights (see
+    ``docs/concepts/metrics.md#sample-weights``): ``delta`` and ``se``
     do not change when every weight is multiplied by a constant. With
     ``q = sigma(logit(p) + delta)``, ``I = sum(w * q * (1 - q))`` and
     ``J = sum(w**2 * q * (1 - q))`` (the exact variance of the weighted score

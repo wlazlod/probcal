@@ -50,10 +50,12 @@ package, and there will not be.
 
 `from_dict` dispatches through a registry of serializable classes
 (`class` name → class), filled by a decorator on every public calibrator,
-`LogitOffset`, `CalibratorSelector`, and `CalibratedModel`. Calling
-`BaseCalibrator.from_dict(d)` loads whatever class wrote `d`; calling
-`SomeCalibrator.from_dict(d)` additionally requires the payload to have
-been written by that class. Unknown schema versions and unknown class names
+`LogitOffset`, `CalibratorSelector`, `CalibratedModel`, `Chain`,
+`Masterscale`, `CalibrationMonitor`, and `AppliedAction`. Calling
+`BaseCalibrator.from_dict(d)` loads whatever registered class wrote `d`, not
+only calibrators (`BaseCalibrator.from_dict(ms.to_dict())` returns a
+`Masterscale`); calling `SomeCalibrator.from_dict(d)` additionally requires
+the payload to have been written by that class. Unknown schema versions and unknown class names
 raise `ValueError` naming what was found.
 
 ## The compatibility promise

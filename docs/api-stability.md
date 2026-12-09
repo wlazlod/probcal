@@ -41,11 +41,15 @@ The public API is exactly the export lists below; anything prefixed with
   (`calibrated_interval_to_raw`, `calibrated_bands_to_raw`,
   `build_masterscale`), attribution repair, `make_pd_portfolio`,
   `expit`/`logit`, and the `metrics`/`monitor` submodules.
-- `probcal.metrics.__all__`: the 47-symbol metric catalog (proper
+- `probcal.metrics.__all__`: the metric catalog (proper
   scores, binned and binning-free calibration errors, per-grade backtests,
   the mixture-LR grade e-test, Pluto-Tasche most-prudent PDs, Jeffreys
   upper masterscale bands, the recalibration-regression framework, SKCE,
-  `evaluate`).
+  `evaluate` and its `MetricReport`/`GroupedMetricReport` results).
+- `probcal.curves.__all__`: the reliability-curve builders
+  (`reliability_binned`, `reliability_loess`, `reliability_spline`,
+  `reliability_smooth`, `corp_reliability`), `calibration_belt`, and the
+  ECCE walk (`ecce_curve`, `EcceCurve`).
 - `probcal.monitor.__all__`: `CalibrationMonitor`, `MonitorStep`,
   `MonitorReport`, `AppliedAction`, `moc_offset`, `moc_offset_from_counts`.
 - `probcal.sklearn.__all__` (extra `probcal[sklearn]`): `SklearnCalibrator`,

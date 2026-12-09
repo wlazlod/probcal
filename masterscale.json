@@ -1,0 +1,29 @@
+{
+  "probcal_schema": 1,
+  "probcal_version": "0.4.1",
+  "class": "Masterscale",
+  "params": {
+    "bands": {
+      "A": [
+        0.0,
+        0.005
+      ],
+      "B": [
+        0.005,
+        0.02
+      ],
+      "C": [
+        0.02,
+        0.08
+      ],
+      "D": [
+        0.08,
+        1.0
+      ]
+    }
+  },
+  "state": {
+    "provenance": null
+  },
+  "fit_meta": {}
+}

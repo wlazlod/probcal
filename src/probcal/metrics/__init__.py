@@ -4,12 +4,11 @@ Implementation lives in the submodules (``scores``, ``binned``, ``smooth``,
 ``regression``, ``kernel``, ``grade``) and in private helpers
 (``_evaluate``, ``_summary``, ``_binstats``, ``_grades``, ``_common``).
 The sample-weight convention shared by every metric is documented in
-:mod:`probcal.metrics._common`. Selection guidance — what may be optimized
+``docs/concepts/metrics.md#sample-weights``. Selection guidance — what may be optimized
 and what is report-only — is the table in ``docs/concepts/metrics.md``.
 """
 
-from .._results import GroupedMetricReport
-from .._results import MetricReport as MetricReport
+from .._results import GroupedMetricReport, MetricReport
 from ._evaluate import evaluate
 from ._summary import ReliabilitySummary, reliability_summary
 from .binned import (
@@ -77,6 +76,7 @@ __all__ = [
     "HosmerLemeshowResult",
     "JeffreysGradeResult",
     "LogLossDecomposition",
+    "MetricReport",
     "MurphyCurve",
     "MurphyDecomposition",
     "PlutoTascheResult",

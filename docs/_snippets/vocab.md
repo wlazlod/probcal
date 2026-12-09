@@ -17,7 +17,10 @@
     grades = ms.assign(p_cal)                                              # rating labels
     segments = np.array(["seg-a", "seg-b", "seg-c"])[np.arange(len(s_cal)) % 3]  # segment labels
     model = ...   # any object with predict_proba(X); the docs use a stub that reads X[:, 0]
-    mon = CalibrationMonitor(alpha=0.05)              # with a few batches of a calibrated forecast applied
+    mon = CalibrationMonitor(alpha=0.05, grades=ms.names)   # three 300-row batches of the calibrated PDs
+    for k in range(3):
+        idx = slice(k * 300, (k + 1) * 300)
+        mon.update(y_cal[idx], p_cal[idx], grade=grades[idx], label=f"batch-{k}")
     ```
 
     Every block also names, in its first comment line, which of these it uses.

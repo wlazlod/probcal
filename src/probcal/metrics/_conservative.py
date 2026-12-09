@@ -255,7 +255,8 @@ def pluto_tasche_from_arrays(
         Optional positive weights, same length as ``y``; per-grade counts
         become weighted sums, i.e. weights are read literally as frequency
         counts (integer weights equal row duplication) -- an exception to
-        the relative-weight convention of :mod:`probcal.metrics._common`.
+        the relative-weight convention of
+        ``docs/concepts/metrics.md#sample-weights``.
 
     Returns
     -------

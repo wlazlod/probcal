@@ -202,3 +202,12 @@ def test_float_like_string_labels_round_trip_unchanged() -> None:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         assert loaded.update(y, p, grade=g) == mon.update(y, p, grade=g)
+
+
+def test_ndarray_grades_stored_as_plain_labels() -> None:
+    # Regression: an ndarray ``grades`` reached the payload params as a tagged
+    # ``__ndarray__`` and came back from JSON as an array.
+    mon = CalibrationMonitor(grades=np.array(["A", "B"]))
+    assert mon.grades == ("A", "B")
+    assert mon.to_dict()["params"]["grades"] == ["A", "B"]
+    assert CalibrationMonitor.from_json(mon.to_json()).grades == ("A", "B")

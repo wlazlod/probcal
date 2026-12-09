@@ -283,6 +283,10 @@ class CalibrationMonitor(JsonIO):
             )
         _validate_delta_ci_grid(delta_ci_grid)
         if grades is not None:
+            # Plain Python labels (an ndarray or numpy scalars would be stored
+            # as tagged arrays in the payload params).
+            items = grades.tolist() if isinstance(grades, np.ndarray) else grades
+            grades = tuple(g.item() if isinstance(g, np.generic) else g for g in items)
             keys = [grade_key(g) for g in grades]
             if not keys:
                 raise ValueError("grades must be None or a non-empty tuple of labels")

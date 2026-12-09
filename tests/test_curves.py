@@ -202,6 +202,23 @@ def test_reliability_smooth_is_nan_in_data_gaps(bins: int | None) -> None:
     assert np.all(curve.event_rate[ok] <= curve.ci_high[ok])
 
 
+@pytest.mark.parametrize(
+    ("y", "p"),
+    [
+        (
+            np.random.default_rng(5).binomial(1, 0.6, 5000).astype(float),
+            np.random.default_rng(6).uniform(0.20, 0.22, 5000),
+        ),
+        (np.array([0.0, 1.0]), np.array([0.2, 0.7])),
+    ],
+)
+def test_reliability_smooth_kernel_wider_than_lattice(y: np.ndarray, p: np.ndarray) -> None:
+    # Regression: mode="same" returned len(taps) > len(lattice) values and the
+    # curve interpolation raised "fp and xp are not of the same length".
+    curve = reliability_smooth(y, p, n_boot=5)
+    assert np.isfinite(curve.event_rate).any()
+
+
 def _old_belt(y: np.ndarray, p: np.ndarray) -> tuple[int, float]:
     """0.3.x degree selection and p-value (uncentred design)."""
     from probcal._math import chi2_sf, irls_logistic
@@ -247,6 +264,14 @@ def test_belt_bands_follow_requested_levels() -> None:
     assert wide.levels == (0.9, 0.99)
     assert np.all(wide.bands[0.9][1] >= std.bands[0.8][1] - 1e-12)
     assert np.all(wide.bands[0.99][1] >= std.bands[0.95][1] - 1e-12)
+
+
+def test_belt_scalar_confidence_is_one_band() -> None:
+    y, p = _calibrated(3000)
+    one = calibration_belt(y, p, confidence=0.9)
+    two = calibration_belt(y, p, confidence=(0.8, 0.9))
+    assert one.levels == (0.9,) and list(one.bands) == [0.9]
+    np.testing.assert_array_equal(one.bands[0.9][0], two.bands[0.9][0])
 
 
 def test_reliability_loess_uses_weights() -> None:

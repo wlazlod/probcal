@@ -164,7 +164,11 @@ def _lattice_kernel_smooth(
     ratio of two such vectors is free of the coarsening factor).
     """
     mc, w2 = _coarsen(m, width, sigma)
-    smoothed = np.convolve(mc, _gauss_taps(sigma, w2), mode="same")
+    taps = _gauss_taps(sigma, w2)
+    k = (taps.shape[0] - 1) // 2
+    # "full" + centre slice: mode="same" returns max(len(mc), len(taps)) values,
+    # i.e. more than len(mc) when the kernel is wider than the coarsened lattice.
+    smoothed = np.convolve(mc, taps, mode="full")[k : k + mc.shape[0]]
     centers = t_lo + (np.arange(mc.shape[0]) + 0.5) * w2
     return centers, smoothed
 

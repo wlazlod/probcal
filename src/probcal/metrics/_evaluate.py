@@ -95,7 +95,7 @@ def evaluate(
     n_boot: int = 1000,
     random_state: int = 42,
     metrics: Sequence[str] | None = None,
-    stratify: bool = True,
+    stratify: bool = False,
     by: None = None,
 ) -> MetricReport: ...
 
@@ -109,7 +109,7 @@ def evaluate(
     n_boot: int = 1000,
     random_state: int = 42,
     metrics: Sequence[str] | None = None,
-    stratify: bool = True,
+    stratify: bool = False,
     by: object,
 ) -> GroupedMetricReport: ...
 
@@ -122,7 +122,7 @@ def evaluate(
     n_boot: int = 1000,
     random_state: int = 42,
     metrics: Sequence[str] | None = None,
-    stratify: bool = True,
+    stratify: bool = False,
     by: object = None,
 ) -> MetricReport | GroupedMetricReport:
     """Full metric report with seeded bootstrap percentile confidence intervals.
@@ -145,19 +145,19 @@ def evaluate(
         catalog. The report follows catalog order regardless of the order
         given here.
     stratify : bool
-        If ``True`` (default), each bootstrap replicate resamples the
-        negative and positive classes separately (case resampling within
-        strata), preserving the observed class counts exactly — the
-        pROC-style default. This conditions the CI on the observed class
-        balance: it removes the additional variance a plain i.i.d. bootstrap
-        picks up from the replicate-to-replicate event *count* fluctuating,
-        and it makes every replicate well-defined (never a single-class
-        resample) on rare-event data, at the cost of not propagating
-        sampling variance in the event rate itself. ``y`` must already
-        contain both classes (checked unconditionally, independent of this
-        flag). If ``False``, replicates draw i.i.d. from all ``n`` rows; a
-        degenerate (single-class) draw is redrawn up to 100 times before
-        raising ``RuntimeError``.
+        If ``False`` (default), replicates draw i.i.d. from all ``n`` rows,
+        so the event count varies from replicate to replicate and the CIs
+        carry the sampling variation of the event rate; a degenerate
+        (single-class) draw is redrawn up to 100 times before raising
+        ``RuntimeError``. If ``True``, each replicate resamples the negative
+        and positive classes separately (case resampling within strata),
+        preserving the observed class counts exactly (pROC-style). The CIs
+        are then conditional on the observed event rate: for metrics that
+        depend on it (Brier score, log loss, calibration intercept) they are
+        narrower than, and under-cover, the unconditional sampling
+        variation. Use it when that conditional interval is the one wanted,
+        or to keep every replicate two-class on very rare-event data. ``y``
+        must contain both classes either way.
     by : array_like or None, keyword-only
         Optional group labels, one per observation (same length as ``y``).
         ``None`` (default) is the plain report above, unchanged. Otherwise
@@ -310,15 +310,6 @@ def _group_rows(by: object, n: int) -> tuple[tuple[str, ...], list[np.ndarray]]:
     if len(keys) != n:
         raise ValueError(f"by must have the same length as y ({n}), got {len(keys)}")
     names, inv = np.unique(keys, return_inverse=True)
-    if not (isinstance(by, np.ndarray) and by.dtype != object):  # only these can mix types
-        is_str = [isinstance(v, str) for v in by]  # type: ignore[attr-defined]
-        n_str = np.bincount(inv, weights=is_str, minlength=len(names))
-        mixed = (n_str > 0) & (n_str < np.bincount(inv, minlength=len(names)))
-        if mixed.any():
-            raise ValueError(
-                f"by: group {str(names[mixed][0])!r} mixes string and non-string labels; "
-                "convert the labels to one type first"
-            )
     return tuple(names.tolist()), [np.flatnonzero(inv == j) for j in range(len(names))]
 
 

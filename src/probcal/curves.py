@@ -556,7 +556,7 @@ def calibration_belt(
     y: object,
     p: object,
     *,
-    confidence: tuple[float, float] = (0.8, 0.95),
+    confidence: float | tuple[float, ...] = (0.8, 0.95),
     grid_size: int = 100,
     sample_weight: object = None,
 ) -> BeltResult:
@@ -598,9 +598,9 @@ def calibration_belt(
     ----------
     y, p : array_like
         Outcomes and predicted probabilities.
-    confidence : tuple of float, keyword-only
-        The two (low, high) confidence levels for the bands, e.g. ``(0.8,
-        0.95)``.
+    confidence : float or tuple of float, keyword-only
+        Confidence levels for the bands: a tuple of one or two levels, e.g.
+        ``(0.8, 0.95)``; a single float ``c`` is the one-band ``(c,)``.
     grid_size : int, keyword-only
         Number of evaluation points, spanning the 0.5th to 99.5th percentile
         of ``p``.
@@ -611,12 +611,14 @@ def calibration_belt(
     -------
     BeltResult
         Grid coordinates, the band ``bands[level] = (lower, upper)`` for
-        each of the two ``levels``, the selected polynomial degree, and the
+        each of the ``levels``, the selected polynomial degree, and the
         associated calibration-test p-value.
     """
+    if isinstance(confidence, (int, float, np.integer, np.floating)):
+        confidence = (confidence,)
     levels = tuple(validate_level(c, "confidence") for c in confidence)
-    if len(levels) != 2:
-        raise ValueError(f"confidence must be two levels, got {confidence!r}")
+    if len(levels) not in (1, 2):
+        raise ValueError(f"confidence must be one or two levels, got {confidence!r}")
     grid_size = validate_positive_int(grid_size, "grid_size")
     y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     # Mean-one weights (unit weights unchanged) keep the ridge and the fit
@@ -690,7 +692,7 @@ def calibration_belt(
     return BeltResult(
         grid_p=grid_p,
         grid_logit=grid_z,
-        levels=(levels[0], levels[1]),
+        levels=levels,
         bands=bands,
         degree=degree,
         p_value=p_value,

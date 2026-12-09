@@ -18,7 +18,7 @@ import numpy as np
 from ._math import _LOGIT_CLIP, bisect, expit, expit1, logit, logit1
 from ._registry import register
 from ._results import Interpretation, OffsetEstimate, _ResultBase
-from ._serialize import fit_meta, utc_now
+from ._serialize import fit_meta
 from ._validation import validate_level, validate_scores, validate_weights, validate_ypw
 from .base import (
     UnattainableTargetError,
@@ -183,8 +183,8 @@ class LogitOffset(_FittedObject):
         else:
             self.delta_ = _solve_delta(z, w, validate_level(self.target_mean, "target_mean"))
         self.post_mean_ = float(np.average(expit(z + self.delta_), weights=w))
-        self.timestamp_ = utc_now()
-        self.fit_meta_ = fit_meta(p_arr, w, fitted_at_utc=self.timestamp_)
+        self.fit_meta_ = fit_meta(p_arr, w)
+        self.timestamp_ = str(self.fit_meta_["fitted_at_utc"])
         self.fitted_ = True
         return self
 

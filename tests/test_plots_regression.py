@@ -296,13 +296,20 @@ def test_plot_grade_backtest_default_is_stable(baseline):
 
 
 def test_plot_offset_audit_default_is_stable(baseline, monkeypatch):
-    import probcal.offset as _offset_module
+    import datetime as dt
+
+    import probcal._serialize as _serialize_module
     from probcal.offset import LogitOffset
     from probcal.plots import plot_offset_audit
 
+    class _FrozenClock(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return dt.datetime(2026, 1, 1, tzinfo=tz)
+
     # plot_offset_audit prints offset.timestamp_ (wall-clock fit time) on the chart;
-    # freeze probcal.offset's clock so the rendered output is reproducible.
-    monkeypatch.setattr(_offset_module, "utc_now", lambda: "2026-01-01T00:00:00+00:00")
+    # freeze the fit_meta clock so the rendered output is reproducible.
+    monkeypatch.setattr(_serialize_module, "datetime", _FrozenClock)
 
     y, p = _data()
     _check(

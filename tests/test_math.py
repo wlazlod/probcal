@@ -164,6 +164,16 @@ def test_loess_reproduces_linear_trend() -> None:
     np.testing.assert_allclose(loess(x, y, xeval=grid), 2.0 * grid + 1.0, atol=1e-10)
 
 
+def test_weighted_loess_extreme_weight_ratio_matches_exact() -> None:
+    # Regression: the uncentred normal equations cancelled to det == 0 here
+    # and returned ~0; the exact (Fraction) local-linear value is 5.6392...
+    x = np.array([0.28, 0.29, 0.26, 0.93])
+    y = np.array([0.0, 1.0, 0.0, 1.0])
+    w = np.array([1e-8, 1e-8, 1e8, 1e8])
+    fit = loess(x, y, frac=1.0, xeval=np.array([0.5]), w=w)
+    np.testing.assert_allclose(fit, [5.63922636619154], rtol=1e-9)
+
+
 def _loess_v012(
     x: object,
     y: object,

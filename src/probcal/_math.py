@@ -683,9 +683,12 @@ def _loess_fit_sorted_vec(
     cache-resident; every window has exactly ``r`` points, so the gather is
     rectangular. ``xs`` and ``evs`` must already be sorted ascending.
     ``ws`` (sample weights aligned with ``xs``) multiplies the tricube
-    weights; the windows, the bandwidth and the singular-design guard are
-    the unweighted ones, and a window collapsed to one distinct ``x`` returns
-    the weighted mean. ``None`` is the unweighted fit.
+    weights; the windows and the bandwidth are the unweighted ones, and a
+    window collapsed to one distinct ``x`` returns the weighted mean. ``None``
+    is the unweighted fit, and all-unit ``ws`` take the same arithmetic.
+    Other weights solve the local line about the window's weighted mean
+    (:func:`_loess_centred_linear`), which stays accurate at extreme weight
+    ratios where ``sw * swxx - swx**2`` cancels.
 
     Against the per-point reference loop in ``tests/test_math.py`` the only
     intended difference is the tricube cube, taken by multiplication
@@ -710,6 +713,9 @@ def _loess_fit_sorted_vec(
     windows_x = sliding_window_view(xs, r)
     windows_y = sliding_window_view(ys, r)
     windows_w = None if ws is None else sliding_window_view(ws, r)
+    # Non-unit weights: solve the local line about the window's weighted mean
+    # (unit weights keep the uncentred normal equations, matching w=None).
+    centred = ws is not None and not bool(np.all(ws == 1.0))
     block = max(1, _LOESS_BLOCK // max(r, 1))
     for lo in range(0, m, block):
         hi = min(lo + block, m)
@@ -748,11 +754,14 @@ def _loess_fit_sorted_vec(
                 xr = xw[rows]
                 lo_x = np.where(pos, xr, np.inf).min(axis=1)
                 singular[rows[lo_x == np.where(pos, xr, -np.inf).max(axis=1)]] = True
-            vals = np.where(
-                singular,
-                swy / np.maximum(sw, _FPMIN),
-                (swxx * swy - swx * swxy) / np.where(singular, 1.0, det),
-            )
+            if centred:
+                vals = _loess_centred_linear(xc, xw, yw, wts, sw, swx, swy)
+            else:
+                vals = np.where(
+                    singular,
+                    swy / np.maximum(sw, _FPMIN),
+                    (swxx * swy - swx * swxy) / np.where(singular, 1.0, det),
+                )
         # ``yw.mean(axis=1)`` is another full pass over the block; only pay it
         # when some window actually collapsed to a single distinct x.
         if degenerate.any():
@@ -764,6 +773,36 @@ def _loess_fit_sorted_vec(
             vals = np.where(degenerate, flat, vals)
         out[lo:hi] = vals
     return out
+
+
+def _loess_centred_linear(
+    xc: np.ndarray,
+    xw: np.ndarray,
+    yw: np.ndarray,
+    wts: np.ndarray,
+    sw: np.ndarray,
+    swx: np.ndarray,
+    swy: np.ndarray,
+) -> np.ndarray:
+    """Weighted local-linear fit at ``xc = 0``, centred on the weighted mean.
+
+    ``ybar + slope * (0 - xbar)`` with ``xbar = swx / sw``: the centred sums
+    avoid the cancellation in ``sw * swxx - swx**2`` when the weights span
+    many orders of magnitude (there ``det`` can round to 0 or to noise, so it
+    is not used). A window whose positive weights sit on one distinct ``x``
+    (checked exactly) has no local line and takes the weighted mean.
+    """
+    pos = wts > 0.0
+    singular = np.where(pos, xw, np.inf).min(axis=1) >= np.where(pos, xw, -np.inf).max(axis=1)
+    sw_safe = np.maximum(sw, _FPMIN)
+    xbar = swx / sw_safe
+    ybar = swy / sw_safe
+    dx = xc - xbar[:, None]
+    wdx = wts * dx
+    sxx = (wdx * dx).sum(axis=1)
+    sxy = (wdx * (yw - ybar[:, None])).sum(axis=1)
+    flat = singular | (sxx <= 0.0)
+    return np.where(flat, ybar, ybar - xbar * (sxy / np.where(flat, 1.0, sxx)))
 
 
 def _tie_means(

@@ -350,22 +350,22 @@ because it is simple to implement and easy to state: it makes no normality assum
 matters for bounded and skewed statistics like ECE near zero, and it is reproducible bit for
 bit given the seed.
 
-**Stratification is the default.** Each replicate resamples the negative and positive classes
-separately (case resampling within strata, the pROC-style default), so every replicate
-reproduces the observed class counts exactly. This conditions the CI on the observed class
-balance: it excludes the additional variance a plain i.i.d. bootstrap picks up from the event
-*count* itself fluctuating replicate to replicate, which on low-event-rate data can be the
-dominant source of resampling noise. Excluding that source of variance can *narrow* the
-interval relative to i.i.d. resampling on exactly the rare-event, small-\( n \) data where it
-matters most. That is the opposite of the intuition that stratifying always tightens or
-always widens a CI: the direction depends on which variance source dominates. `evaluate(...,
-stratify=False)` restores plain i.i.d. resampling, redrawing a degenerate (single-class)
-replicate up to 100 times before raising rather than silently substituting anything. Reusing
-the point estimate as a zero-variance replicate whenever an i.i.d. draw comes back
-single-class would narrow the i.i.d. path artificially rather than report the sampling
-variance honestly. Neither the stratified default nor the redraw rule makes CIs uniformly
-wider or narrower; both make the reported interval
-mean what it claims to measure.
+**Plain i.i.d. resampling is the default.** Each replicate draws \( n \) rows from all the
+data, so the number of events varies from replicate to replicate exactly as it would across
+fresh samples, and the interval carries that variation. A degenerate (single-class) replicate
+is redrawn, up to 100 times before raising, rather than replaced by anything: reusing the point
+estimate as a zero-variance replicate would narrow the interval artificially.
+
+`evaluate(..., stratify=True)` resamples the negative and positive classes separately (case
+resampling within strata, the pROC-style scheme), so every replicate reproduces the observed
+class counts. That fixes the event rate at its observed value, and the interval becomes
+*conditional* on it. For metrics that move with the event rate (the Brier score, log loss,
+the calibration intercept) the event-count fluctuation is a large part of the sampling
+variance, often the dominant part on low-event-rate data, so the stratified interval is
+narrower and badly under-covers the unconditional sampling variation. It remains available
+for the conditional question ("how uncertain is this metric given the observed number of
+defaults?") and keeps every replicate two-class on very rare-event data, but it is not the
+interval for "how different could this metric be on another sample of this portfolio".
 
 Bootstrap intervals for *biased* estimators still center on the biased value. A bootstrap CI
 around plain ECE quantifies its variance, not its bias, so the interval can exclude zero for a

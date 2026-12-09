@@ -67,14 +67,25 @@ def test_evaluate_metrics_subset_matches_full_run() -> None:
         )
 
 
-def test_evaluate_iid_bootstrap_seeded_reproducible() -> None:
-    # The stratified default is pinned by test_evaluate_metrics_subset_matches_full_run.
+def test_evaluate_stratified_bootstrap_seeded_reproducible() -> None:
+    # The i.i.d. default is pinned by test_evaluate_metrics_subset_matches_full_run.
     y, p = _calibrated(300)
     names = ("intercept", "log_loss")
-    a = evaluate(y, p, n_boot=50, random_state=3, metrics=names, stratify=False)
-    b = evaluate(y, p, n_boot=50, random_state=3, metrics=names, stratify=False)
+    a = evaluate(y, p, n_boot=50, random_state=3, metrics=names, stratify=True)
+    b = evaluate(y, p, n_boot=50, random_state=3, metrics=names, stratify=True)
     np.testing.assert_array_equal(a.ci_low, b.ci_low)
     np.testing.assert_array_equal(a.ci_high, b.ci_high)
+
+
+def test_evaluate_default_bootstrap_is_iid() -> None:
+    # Behaviour: the default bootstrap lets the event count vary (stratify=False).
+    y, p = _calibrated(300)
+    names = ("brier",)
+    default = evaluate(y, p, n_boot=50, random_state=3, metrics=names)
+    iid = evaluate(y, p, n_boot=50, random_state=3, metrics=names, stratify=False)
+    strat = evaluate(y, p, n_boot=50, random_state=3, metrics=names, stratify=True)
+    assert (default.ci_low, default.ci_high) == (iid.ci_low, iid.ci_high)
+    assert default.ci_low != strat.ci_low
 
 
 def test_evaluate_bad_arguments_raise() -> None:

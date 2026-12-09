@@ -1079,9 +1079,9 @@ def bootstrap_indices(
     A resample may hold a single outcome class. Callers choose one of four
     explicit policies: *keep* it (the default here; the statistic is defined
     on every resample: kernel rates, PAV fits, Murphy scores); *avoid* it by
-    stratifying on the class (``strata``, ``metrics.evaluate``'s default);
+    stratifying on the class (``strata``, ``evaluate(stratify=True)``);
     *redraw* it (``accept`` returns ``False``; up to 100 consecutive draws,
-    then ``RuntimeError(reject_msg)``; ``evaluate(stratify=False)``); or
+    then ``RuntimeError(reject_msg)``; ``metrics.evaluate``'s default); or
     *skip* it in the caller's own loop (the monitor's slope CI).
     """
     for _ in range(n_boot):

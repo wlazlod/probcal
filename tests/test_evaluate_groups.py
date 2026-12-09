@@ -19,7 +19,7 @@ def _calibrated(n: int = 800) -> tuple[np.ndarray, np.ndarray]:
 
 def test_evaluate_by_none_is_byte_identical_to_0_2_0_fixture() -> None:
     """Fixture values computed on the pre-``by`` code path (make_pd_portfolio(n=800,
-    random_state=5), evaluate(..., n_boot=50, metrics=("brier", "ici"))), hard-coded
+    random_state=5), evaluate(..., n_boot=50, metrics=("brier", "ici"), stratify=True)), hard-coded
     here so a future refactor of the ``by=None`` path cannot silently change it.
 
     Point estimates stay pinned at ``atol=1e-12``: they are computed on the
@@ -32,7 +32,7 @@ def test_evaluate_by_none_is_byte_identical_to_0_2_0_fixture() -> None:
     looser one).
     """
     d = make_pd_portfolio(n=800, random_state=5)
-    rep = evaluate(d.y, d.scores, n_boot=50, metrics=("brier", "ici"))
+    rep = evaluate(d.y, d.scores, n_boot=50, metrics=("brier", "ici"), stratify=True)
     assert isinstance(rep, MetricReport)
     assert rep.names == ("brier", "ici")
     np.testing.assert_allclose(rep.values, [0.02347598740117542, 0.04125927233150646], atol=1e-12)

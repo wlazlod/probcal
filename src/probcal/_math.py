@@ -693,16 +693,6 @@ def _loess_fit_sorted_vec(
     most one ulp per weight on a well-conditioned window, measured <= 4.3e-15
     absolute on fitted values over 720 portfolio configurations
     (continuous, 2-dp and 3-dp scores; frac 0.2/0.75; degree 0/1).
-
-    On a *rank-deficient* window — every non-zero tricube weight on one
-    distinct ``x``, which happens when the far half of the window lies at
-    exactly the bandwidth ``h`` — ``det`` is pure cancellation (~1e-23 rather
-    than 0) and can land on either side of the ``abs(det) < _FPMIN`` guard.
-    Such a window's local *linear* fit is undefined, so rows whose ``det`` is
-    within ``1e-9`` of ``sw * swxx`` are checked for it exactly (one distinct
-    ``x`` among the positive weights) and take the ``swy / sw`` branch (the
-    weighted mean, what the fit degenerates to) rather than dividing by
-    cancellation noise.
     """
     m = evs.shape[0]
     start = _loess_window_starts(xs, evs, r)

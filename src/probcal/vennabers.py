@@ -19,6 +19,25 @@ from ._steps import aggregate_ties
 from ._validation import cv_splits, validate_scores
 from .base import BaseCalibrator
 
+_CSD_RTOL = 1e-4  # largest tolerated rounding effect of the cumulative sums on a fitted value
+
+
+def _csd_rounding_bound(w: np.ndarray, wy: np.ndarray, c: np.ndarray, z: np.ndarray) -> float:
+    """Upper bound on the relative rounding error of any range sum the sweep uses.
+
+    The sweep reads every weight and ``w * y`` only through differences of the
+    cumulative sums ``c`` and ``z``; the fitted values are ratios
+    ``(z[j] - z[i] + dy) / (c[j] - c[i] + 1)`` of such range sums, so their error
+    is at most the largest ``sum(err_k) / (1 + sum(w_k))`` over a range, where
+    ``err_k`` is how far the cumulative sums' step at point k is from ``w_k``
+    (resp. ``w_k * y_k``). Two upper bounds on that maximum: ``max(err_k / w_k)``
+    (mediant inequality) and ``sum(err_k / (1 + w_k))``. The second covers a tiny
+    weight absorbed by the sum (``w = [1e8, 1e-9, ...]``: bound ~1e-9); neither is
+    small when a huge weight absorbs ordinary ones (``w = [1e16, 1, 1, 1]``).
+    """
+    err = np.abs(np.diff(c) - w) + np.abs(np.diff(z) - wy)
+    return float(min(np.max(err / w), np.sum(err / (1.0 + w))))
+
 
 def _csd_sweep(c: np.ndarray, z: np.ndarray, dy: float) -> np.ndarray:
     """Fitted value of a unit-weight query labeled ``dy`` inserted at every
@@ -42,7 +61,8 @@ def _csd_sweep(c: np.ndarray, z: np.ndarray, dy: float) -> np.ndarray:
         # A weight absorbed by the cumulative sum (c does not advance) makes a
         # zero-width step. Such a point merges into its predecessor: the sweep
         # runs on the last index of each run of equal ``c``, and every position
-        # in a run takes its run's value.
+        # in a run takes its run's value. The caller has checked that absorbed
+        # weights are negligible (``_csd_rounding_bound``).
         keep = np.concatenate([start[1:], [True]])
         return _csd_sweep(c[keep], z[keep], dy)[np.cumsum(start) - 1]
     cl = c.tolist()
@@ -149,6 +169,13 @@ class VennAbersCalibrator(BaseCalibrator):
         self.ties_pooled_ = True
         c = np.concatenate([[0.0], np.cumsum(w_u)])
         z = np.concatenate([[0.0], np.cumsum(w_u * y_u)])
+        bound = _csd_rounding_bound(w_u, w_u * y_u, c, z)
+        if bound > _CSD_RTOL:
+            raise ValueError(
+                "sample_weight ratio exceeds float64 precision for Venn-Abers: rounding in the "
+                f"cumulative weight sums could move fitted values by up to {bound:.2g} "
+                f"(tolerance {_CSD_RTOL:g}); rescale or clip the extreme weights"
+            )
         self.F0_ = _csd_sweep(c, z, 0.0)
         self.F1_ = _csd_sweep(c, z, 1.0)
 

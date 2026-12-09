@@ -67,10 +67,46 @@ def test_cvap_public_state() -> None:
 @pytest.mark.parametrize("cls", [VennAbersCalibrator, CrossVennAbersCalibrator])
 def test_weight_absorbed_by_cumulative_sum(cls: type) -> None:
     # Regression: a weight lost in the cumulative sum made a zero-width step
-    # and the hull sweep divided by zero.
+    # and the hull sweep divided by zero. A negligible absorbed weight is merged
+    # into its neighbour; the IVAP fit then matches the fit without that point
+    # (CVAP folds depend on the rows, so it gets the finiteness check only).
     rng = np.random.default_rng(1)
     p = np.r_[0.1, 0.2, rng.uniform(0.3, 0.9, 40)]
     y = np.r_[0.0, 1.0, (rng.random(40) < p[2:]).astype(float)]
     w = np.r_[1e8, 1e-9, np.ones(40)]
-    out = cls().fit(p, y, sample_weight=w).predict_proba(p)
+    out = cls().fit(p, y, sample_weight=w).predict_interval(p)
     assert np.all(np.isfinite(out)) and np.all((out >= 0) & (out <= 1))
+    if cls is VennAbersCalibrator:
+        ref = cls().fit(np.delete(p, 1), np.delete(y, 1), sample_weight=np.delete(w, 1))
+        np.testing.assert_allclose(out, ref.predict_interval(p), atol=1e-8)
+
+
+def test_weight_absorbed_matches_exact_pav() -> None:
+    # Exact (rational-arithmetic PAV) intervals for w = [1e8, 1e-9, 1, 1].
+    cal = VennAbersCalibrator().fit(
+        [0.1, 0.2, 0.3, 0.4], [0, 1, 0, 1], sample_weight=[1e8, 1e-9, 1, 1]
+    )
+    got = cal.predict_interval([0.15, 0.25, 0.45])
+    np.testing.assert_allclose(got[:, 0], [0.0, 0.0, 0.5], atol=1e-8)
+    np.testing.assert_allclose(got[:, 1], [0.5, 0.5, 1.0], atol=1e-8)
+
+
+@pytest.mark.parametrize("w0", [1e16, 3e16])
+@pytest.mark.parametrize("cls", [VennAbersCalibrator, CrossVennAbersCalibrator])
+def test_huge_weight_beyond_float64_raises(cls: type, w0: float) -> None:
+    # Regression: a huge weight absorbed ordinary ones and the fit was silently
+    # wrong (p1 = [1, 1, 1] against the exact [2/3, 2/3, 1] for the IVAP case).
+    rng = np.random.default_rng(1)
+    p = np.r_[0.1, rng.uniform(0.2, 0.9, 40)]
+    y = np.r_[0.0, (rng.random(40) < p[1:]).astype(float)]
+    w = np.r_[w0, np.ones(40)]
+    with pytest.raises(ValueError, match="exceeds float64 precision"):
+        cls().fit(p, y, sample_weight=w)
+
+
+def test_huge_weight_small_example_raises() -> None:
+    with pytest.raises(ValueError, match="exceeds float64 precision"):
+        VennAbersCalibrator().fit([0.1, 0.2, 0.3, 0.4], [0, 1, 0, 1], sample_weight=[1e16, 1, 1, 1])
+    # Not absorbed but rounded (1e16 + 3 is not representable): also refused.
+    with pytest.raises(ValueError, match="exceeds float64 precision"):
+        VennAbersCalibrator().fit([0.1, 0.2, 0.3, 0.4], [0, 1, 0, 1], sample_weight=[1e16, 3, 1, 1])

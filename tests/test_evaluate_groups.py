@@ -140,6 +140,6 @@ def test_string_clash_rejected_by_every_label_consumer() -> None:
     with pytest.raises(ValueError, match=match):
         SegmentedCalibrator().fit(p, y, segments=mixed)
     with pytest.raises(ValueError, match=match):
-        CalibrationMonitor().update(y, p, grade=mixed)
+        CalibrationMonitor().update(y, p, grades=mixed)
     keys = binomial_grade_test(y, p, [1 if i % 2 else "A" for i in range(400)])
     assert keys is not None  # distinct keys of mixed type are fine

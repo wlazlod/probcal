@@ -51,7 +51,7 @@ def test_all_sections_present() -> None:
 
     start = time.monotonic()
     html = validation_report(
-        y, p, calibrator=cal, monitor=mon, grades=grades, by=by, n_boot=30, seed=42
+        y, p, calibrator=cal, monitor=mon, grades=grades, by=by, n_boot=30, random_state=42
     )
     elapsed = time.monotonic() - start
 
@@ -73,7 +73,7 @@ def test_all_sections_present() -> None:
 def test_minimal_report_omits_optional_sections(tmp_path) -> None:
     y, p, _ = _portfolio()
     out = tmp_path / "report.html"
-    html = validation_report(y, p, n_boot=20, seed=42, path=out)
+    html = validation_report(y, p, n_boot=20, random_state=42, path=out)
     assert out.read_text(encoding="utf-8") == html
     assert html.startswith("<!doctype html>")
 
@@ -93,7 +93,7 @@ def test_minimal_report_omits_optional_sections(tmp_path) -> None:
 def test_same_seed_is_byte_identical_after_stripping_timestamp() -> None:
     y, p, cal = _portfolio()
     mon = _monitor(y, p)
-    kwargs = dict(y=y, p=p, calibrator=cal, monitor=mon, n_boot=20, seed=42)
+    kwargs = dict(y=y, p=p, calibrator=cal, monitor=mon, n_boot=20, random_state=42)
 
     first = validation_report(**kwargs)
     second = validation_report(**kwargs)
@@ -124,7 +124,7 @@ def test_markdown_writes_figures_and_has_no_data_uri(tmp_path) -> None:
         validation_report(y, p, format="markdown", n_boot=10)  # markdown needs a path
 
     text = validation_report(
-        y, p, calibrator=cal, grades=grades, path=out, format="markdown", n_boot=20, seed=1
+        y, p, calibrator=cal, grades=grades, path=out, format="markdown", n_boot=20, random_state=1
     )
 
     assert out.read_text(encoding="utf-8") == text
@@ -162,7 +162,7 @@ def test_html_escapes_malicious_grade_and_group_labels() -> None:
     labels = np.where(np.arange(n) % 2 == 0, evil, "A&B")
 
     html = validation_report(
-        y, p, grades=labels, by=labels, n_boot=15, seed=3, title="Cost $5 <b>bold</b>"
+        y, p, grades=labels, by=labels, n_boot=15, random_state=3, title="Cost $5 <b>bold</b>"
     )
     assert "Cost $5 &lt;b&gt;bold&lt;/b&gt;" in html
     assert "<b>bold</b>" not in html
@@ -180,7 +180,7 @@ def test_markdown_table_survives_pipe_in_group_label(tmp_path) -> None:
     by = np.where(np.arange(n) % 2 == 0, "a|b", "c|d")
     out = tmp_path / "report.md"
 
-    text = validation_report(y, p, by=by, path=out, format="markdown", n_boot=15, seed=2)
+    text = validation_report(y, p, by=by, path=out, format="markdown", n_boot=15, random_state=2)
 
     section = text.split("## Grouped evaluation", 1)[1]
     lines = [ln for ln in section.splitlines() if ln.startswith("| ")]

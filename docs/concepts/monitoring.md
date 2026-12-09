@@ -72,7 +72,7 @@ components and variants combine below.
 `probcal.metrics.regression`). This detects slope drift that no offset can
 repair.
 
-**Per-grade processes** `E_grade[g]` (when a `grade` array is passed): the
+**Per-grade processes** `E_grade[g]` (when a per-row `grades` array is passed to `update`): the
 offset process restricted to grade `g`. With the grade universe declared up
 front (`CalibrationMonitor(grades=masterscale.names)`), they are combined by an
 equal-weight average over the **declared** grades into `E_grades`, and a single
@@ -128,7 +128,7 @@ the sequence cannot invalidate a buffered counterfactual.
 
 ## Per-grade confidence sequences
 
-When a `grade` array is passed, each grade also gets its own time-uniform
+When a per-row `grades` array is passed to `update`, each grade also gets its own time-uniform
 confidence sequence for its own offset, built the same way as the
 portfolio-level one above (same `delta_ci_grid`, same predictable-plug-in
 alternative), restricted to that grade's slice of the batch and using the
@@ -252,18 +252,18 @@ if action.kind == "re-offset":
 
 ## Margin-of-conservatism offsets
 
-`monitor.moc_offset(mon, *, level=None)` turns that same confidence sequence into an
+`monitor.moc_offset(mon, *, confidence=None)` turns that same confidence sequence into an
 actionable, conservative correction: it reads the CS's upper end (`steps[-1].delta_ci[1]` by
-default, or a level recomputed directly from the monitor's running confidence-sequence
+default, or a confidence level recomputed directly from the monitor's running confidence-sequence
 state) and returns a fitted `LogitOffset(delta=hi)`. Shifting by the CS's *upper* end rather
 than the point-estimate plug-in (`delta_hat`) is the conservative choice: the CS covers the
 true offset with `1 - alpha` confidence at every stopping time, so `hi` corrects for at least
 as much drift as the evidence plausibly supports. That is a margin of conservatism, not a
-best guess. `level` requires a live `CalibrationMonitor` (it reads running arrays a frozen
-`MonitorReport` does not retain); a report input still works with `level=None`, fit on a
+best guess. `confidence` requires a live `CalibrationMonitor` (it reads running arrays a frozen
+`MonitorReport` does not retain); a report input still works with `confidence=None`, fit on a
 placeholder batch since a report keeps no per-batch data.
 
-`monitor.moc_offset_from_counts(y, p, *, level=0.9, sample_weight=None)` is the count-only
+`monitor.moc_offset_from_counts(y, p, *, confidence=0.9, sample_weight=None)` is the count-only
 sibling with no monitor involved: it re-anchors `p`'s mean at the one-sided Jeffreys
 posterior upper quantile of the observed event rate (weighted counts use Kish's
 effective sample size, so the result does not depend on the scale of the weights;

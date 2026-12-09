@@ -74,7 +74,7 @@ def _make_vocabulary() -> dict:
     mon = CalibrationMonitor(alpha=0.05, grades=ms.names)
     for k in range(3):
         idx = slice(k * 300, (k + 1) * 300)
-        mon.update(y_cal[idx], p_cal[idx], grade=grades[idx], label=f"batch-{k}")
+        mon.update(y_cal[idx], p_cal[idx], grades=grades[idx], label=f"batch-{k}")
 
     return {
         "s_cal": s_cal,

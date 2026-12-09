@@ -39,6 +39,7 @@ from ._results import (
 )
 from ._steps import bin_sums
 from ._validation import (
+    renamed_kwargs,
     validate_choice,
     validate_level,
     validate_nonneg_int,
@@ -376,6 +377,7 @@ def reliability_smooth(
 _BANDS = ("consistency", "confidence", None)
 
 
+@renamed_kwargs(n_resamples="n_boot")
 def corp_reliability(
     y: object,
     p: object,
@@ -383,7 +385,7 @@ def corp_reliability(
     sample_weight: object = None,
     bands: str | None = "consistency",
     confidence: float = 0.9,
-    n_resamples: int = 200,
+    n_boot: int = 200,
     random_state: int = 42,
 ) -> CorpResult:
     """CORP reliability diagram with the Brier/log-loss MCB-DSC-UNC decomposition.
@@ -411,7 +413,7 @@ def corp_reliability(
     confidence : float, keyword-only
         Nominal coverage level of the bands; must satisfy
         ``0 < confidence < 1`` (stored as ``CorpResult.level``).
-    n_resamples : int, keyword-only
+    n_boot : int, keyword-only
         Number of resamples used to build the bands; ``0`` skips them (as
         ``bands=None``).
     random_state : int, keyword-only
@@ -435,9 +437,9 @@ def corp_reliability(
     inside, not that the whole curve does so simultaneously (the
     ``docs/scripts/corp_sim.py`` coverage simulation reports the gap between
     pointwise and uniform coverage). ``corp_reliability`` with
-    ``n=10_000, n_resamples=200`` takes about 3.5 s (measured once on the
+    ``n=10_000, n_boot=200`` takes about 3.5 s (measured once on the
     development machine) — the PAV step is a Python loop over unique scores
-    (``_math.pava``), and the bands refit PAV ``n_resamples`` times.
+    (``_math.pava``), and the bands refit PAV ``n_boot`` times.
 
     Examples
     --------
@@ -452,14 +454,14 @@ def corp_reliability(
     """
     validate_choice("bands", bands, _BANDS)
     conf = validate_level(confidence, "confidence")
-    n_resamples = validate_nonneg_int(n_resamples, "n_resamples")
-    if n_resamples == 0:
+    n_boot = validate_nonneg_int(n_boot, "n_boot")
+    if n_boot == 0:
         bands = None
     y_arr, p_arr, w = validate_ypw(y, p, sample_weight)
     lo, hi, level_b, w_b, pav = corp_fit(y_arr, p_arr, w)
     b = decompose(y_arr, p_arr, pav, w, "brier")
     ll = decompose(y_arr, p_arr, pav, w, "log_loss")
-    grid, low, high = corp_bands(y_arr, p_arr, w, bands, conf, n_resamples, random_state)
+    grid, low, high = corp_bands(y_arr, p_arr, w, bands, conf, n_boot, random_state)
     return CorpResult(
         block_lo=lo,
         block_hi=hi,

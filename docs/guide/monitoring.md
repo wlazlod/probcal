@@ -38,7 +38,7 @@ mon = CalibrationMonitor(alpha=0.05, grades=ms.names)   # fixed grade universe
 # Each time a cohort's outcomes mature (arrival order — never reordered).
 # The monitor watches the *calibrated* forecast, never the raw score:
 y_batch, p_batch = y_cal[:200], deployed.predict_proba(s_cal[:200])
-step = mon.update(y_batch, p_batch, grade=ms, label="2026Q3")   # grades assigned by the scale
+step = mon.update(y_batch, p_batch, grades=ms, label="2026Q3")   # grades assigned by the scale
 step.e_global      # the alarm statistic (alarm when it ever reaches 1/alpha)
 step.delta_ci      # anytime-valid CI for the current offset: (-3.0, 0.55) here,
                    # i.e. one 200-row batch buys almost no precision; the
@@ -63,13 +63,13 @@ sequences below the wealth curves; the
 rendered figure on a twelve-cohort drift scenario and reads it line by
 line.
 
-Passing a `Masterscale` as `grade` assigns the labels from the calibrated
+Passing a `Masterscale` to `update(grades=...)` assigns the labels from the calibrated
 probabilities and records the scale's fingerprint on first use; a different
 scale later raises, since it would change the grade universe mid-stream.
 Declare that universe at construction (`grades=ms.names`): only declared
 grades enter the alarm statistic, from the first batch on (a grade with no
 data yet contributes `e = 1`), and a label outside the declaration raises.
-Without `grades=`, per-grade e-values and confidence sequences are still
+Without `grades=` at construction, per-grade e-values and confidence sequences are still
 reported as diagnostics, but they stay out of `e_global` and the monitor
 warns once. The reason is anytime validity: a mixture whose components change
 mid-stream is no longer an e-process

@@ -329,8 +329,8 @@ def test_bad_confidence_raises() -> None:
             corp_reliability(y, p, bands=None, confidence=conf)
     with pytest.raises(ValueError, match="confidence"):
         calibration_belt(y, p, confidence=(0.8, 1.2))
-    with pytest.raises(ValueError, match="n_resamples"):
-        corp_reliability(y, p, n_resamples=-1)
+    with pytest.raises(ValueError, match="n_boot"):
+        corp_reliability(y, p, n_boot=-1)
 
 
 def test_calibration_belt_weights_scale_invariant() -> None:

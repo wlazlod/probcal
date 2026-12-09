@@ -29,7 +29,7 @@ from ._plots_common import (
     _tr,
 )
 from ._results import CorpResult, SelectionReport
-from ._validation import validate_choice, validate_positive_int, validate_ypw
+from ._validation import renamed_kwargs, validate_choice, validate_positive_int, validate_ypw
 from .metrics._binstats import bin_stats
 from .metrics.scores import MurphyCurve, _murphy_score, _murphy_thresholds
 
@@ -76,7 +76,7 @@ def plot_corp(
     >>> rng = np.random.default_rng(0)
     >>> p = rng.uniform(0.05, 0.5, 300)
     >>> y = (rng.random(300) < p).astype(float)
-    >>> ax = plot_corp(corp_reliability(y, p, n_resamples=20))  # doctest: +SKIP
+    >>> ax = plot_corp(corp_reliability(y, p, n_boot=20))  # doctest: +SKIP
     """
     _require_mpl()
     _check_scale(scale)
@@ -129,10 +129,11 @@ def plot_corp(
         return ax
 
 
+@renamed_kwargs(score="scoring")
 def plot_mcb_dsc(
     candidates: "Mapping[str, tuple[Any, Any]] | SelectionReport",
     *,
-    score: str = "brier",
+    scoring: str = "brier",
     ax: Any = None,
 ) -> Any:
     """MCB-DSC plane: CORP miscalibration vs. discrimination, one point per candidate.
@@ -141,7 +142,7 @@ def plot_mcb_dsc(
     (:func:`probcal.curves.corp_reliability`). Dashed grey iso-score
     diagonals trace ``MCB = DSC + (S̄ - UNC)`` for five values of the mean
     score S̄ spaced between the candidates' min and max — candidates on the
-    same diagonal tie on ``score`` despite different miscalibration/
+    same diagonal tie on the score despite different miscalibration/
     discrimination splits, so the plane separates "worse calibrated" from
     "less discriminating" for two methods that score the same. Lower-right
     is better: more discrimination (DSC) for no more miscalibration (MCB).
@@ -155,10 +156,10 @@ def plot_mcb_dsc(
         mean to ``1e-12`` (UNC, and therefore the iso-score diagonals, is
         only shared across candidates when it is) — or a fitted
         :class:`probcal.selection.CalibratorSelector`'s ``report_``, whose
-        ``mcb``/``dsc``/``unc`` columns are plotted directly; ``score`` is
+        ``mcb``/``dsc``/``unc`` columns are plotted directly; ``scoring`` is
         then informational only, since the report already fixed Brier vs.
         log loss at selection time.
-    score : {"brier", "log_loss"}, keyword-only
+    scoring : {"brier", "log_loss"}, keyword-only
         Which CORP decomposition to plot for a mapping input.
     ax : matplotlib.axes.Axes or None, keyword-only
         Axes to draw on; a new figure and axes are created if ``None``.
@@ -171,7 +172,7 @@ def plot_mcb_dsc(
     Raises
     ------
     ValueError
-        If ``score`` is not ``"brier"`` or ``"log_loss"``, or if a
+        If ``scoring`` is not ``"brier"`` or ``"log_loss"``, or if a
         mapping's candidates do not share the same weighted mean ``y``.
 
     Examples
@@ -185,7 +186,7 @@ def plot_mcb_dsc(
     >>> ax = plot_mcb_dsc({"a": (y, p_a), "b": (y, p_b)})  # doctest: +SKIP
     """
     _require_mpl()
-    validate_choice("score", score, ("brier", "log_loss"))
+    validate_choice("scoring", scoring, ("brier", "log_loss"))
 
     if isinstance(candidates, SelectionReport):
         names = list(candidates.methods)
@@ -210,7 +211,7 @@ def plot_mcb_dsc(
                     "(UNC would differ across candidates)"
                 )
             pav = corp_fit(y_arr, p_arr, w_arr)[4]
-            _, mcb[i], dsc[i], unc = decompose(y_arr, p_arr, pav, w_arr, score)
+            _, mcb[i], dsc[i], unc = decompose(y_arr, p_arr, pav, w_arr, scoring)
 
     mean_score = mcb - dsc + unc
 

@@ -68,26 +68,26 @@ def test_moc_offset_default_uses_last_step_delta_ci(drifted) -> None:
 
 
 def test_moc_offset_level_recomputes_surviving_set(drifted) -> None:
-    off_level = moc_offset(drifted, level=1.0 - drifted.alpha)
+    off_level = moc_offset(drifted, confidence=1.0 - drifted.alpha)
     # Same alpha as the monitor's own -> same threshold -> same result.
     assert off_level.delta_ == pytest.approx(moc_offset(drifted).delta_)
 
     threshold = -np.log(1.0 - 0.5)
     surviving = drifted._cs.grid[drifted._cs.max < threshold]
-    assert moc_offset(drifted, level=0.5).delta_ == pytest.approx(float(surviving.max()))
+    assert moc_offset(drifted, confidence=0.5).delta_ == pytest.approx(float(surviving.max()))
 
 
 def test_action_validation(drifted) -> None:
     with pytest.raises(TypeError, match="CalibrationMonitor"):
-        moc_offset(drifted.report(), level=0.8)
-    with pytest.raises(ValueError, match="level"):
-        moc_offset(drifted, level=1.5)
+        moc_offset(drifted.report(), confidence=0.8)
+    with pytest.raises(ValueError, match="confidence"):
+        moc_offset(drifted, confidence=1.5)
     with pytest.raises(ValueError, match="no batches"):
         moc_offset(CalibrationMonitor())
     with pytest.raises(TypeError):
         moc_offset("not a monitor")
-    with pytest.raises(ValueError, match="level"):
-        moc_offset_from_counts(np.array([0.0, 1.0]), np.array([0.1, 0.2]), level=0.0)
+    with pytest.raises(ValueError, match="confidence"):
+        moc_offset_from_counts(np.array([0.0, 1.0]), np.array([0.1, 0.2]), confidence=0.0)
     with pytest.raises(TypeError, match="Chain"):
         drifted.apply_recommendation(target=object())
 
@@ -103,7 +103,7 @@ def test_moc_offset_grid_too_narrow_raises() -> None:
         if level is None:
             assert mon.steps_[-1].delta_ci is None
         with pytest.raises(ValueError, match="delta_ci_grid"):
-            moc_offset(mon, level=level)
+            moc_offset(mon, confidence=level)
 
 
 # ---------------------------------------------------------------- moc_offset_from_counts
@@ -112,17 +112,17 @@ def test_moc_offset_grid_too_narrow_raises() -> None:
 def test_moc_offset_from_counts_jeffreys_quantile_and_weight_scale() -> None:
     y = np.array([0.0] * 970 + [1.0] * 30)
     p = np.full(1000, 0.02)
-    ref = moc_offset_from_counts(y, p, level=0.9)
+    ref = moc_offset_from_counts(y, p, confidence=0.9)
     assert ref.post_mean_ == pytest.approx(beta_ppf(0.9, 30.5, 970.5))
     np.testing.assert_allclose(ref.transform(p).mean(), ref.post_mean_, atol=1e-10)
     for s in (0.01, 1.0, 100.0):
-        got = moc_offset_from_counts(y, p, level=0.9, sample_weight=np.full(1000, s))
+        got = moc_offset_from_counts(y, p, confidence=0.9, sample_weight=np.full(1000, s))
         assert got.post_mean_ == pytest.approx(ref.post_mean_, rel=1e-10)
 
 
 def test_moc_offset_from_counts_accepts_zero_events() -> None:
     # Regression: a zero-default portfolio (the low-default use case) was rejected.
-    off = moc_offset_from_counts(np.zeros(500), np.full(500, 0.01), level=0.9)
+    off = moc_offset_from_counts(np.zeros(500), np.full(500, 0.01), confidence=0.9)
     assert off.post_mean_ == pytest.approx(beta_ppf(0.9, 0.5, 500.5))
 
 
@@ -130,7 +130,7 @@ def test_moc_offset_from_counts_weighted_uses_kish_counts() -> None:
     y = np.array([0.0, 0.0, 1.0, 0.0])
     p = np.array([0.05, 0.05, 0.05, 0.05])
     w = np.array([2.0, 3.0, 1.0, 4.0])
-    off = moc_offset_from_counts(y, p, level=0.9, sample_weight=w)
+    off = moc_offset_from_counts(y, p, confidence=0.9, sample_weight=w)
     # Kish effective counts: n_eff = sum(w)^2 / sum(w^2), events scaled alike
     kish = float(np.sum(w)) / float(np.sum(w * w))
     k = float(np.sum(w * y)) * kish

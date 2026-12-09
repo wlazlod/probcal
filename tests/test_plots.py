@@ -320,7 +320,7 @@ def test_plot_e_process_grades_panel_stays_inside_figure_and_ax() -> None:
     for k in range(3):
         d = make_pd_portfolio(n=400, random_state=700 + k)
         y = (rng.random(400) < expit(logit(d.scores) + 0.9)).astype(float)
-        mon.update(y, d.scores, grade=np.array(["A", "B"] * 200), label=f"m{k}")
+        mon.update(y, d.scores, grades=np.array(["A", "B"] * 200), label=f"m{k}")
     report = mon.report()
 
     ax = plot_e_process(report, grades_panel=True)
@@ -357,7 +357,7 @@ def test_user_supplied_ax_gets_house_style() -> None:
     own = plot_reliability(reliability_binned(y, p))
     plot_reliability(reliability_binned(y, p), ax=ax)
     plot_ecce(ecce_curve(y, p), ax=ax_e)
-    plot_corp(corp_reliability(y, p, n_resamples=10), scale="logit", ax=ax_c)
+    plot_corp(corp_reliability(y, p, n_boot=10), scale="logit", ax=ax_c)
     assert ax_c.get_xlabel().endswith("(logit scale)")
     for a in (own, ax, ax_e, ax_c):
         assert not a.spines["top"].get_visible()
@@ -441,7 +441,7 @@ def _validation_cases():
         ("cmp_scale", lambda: plot_comparison(curve, curve, scale="prob"), "scale must be"),
         (
             "corp_scale",
-            lambda: plot_corp(corp_reliability(y, p, n_resamples=20), scale="logits"),
+            lambda: plot_corp(corp_reliability(y, p, n_boot=20), scale="logits"),
             "scale must be",
         ),
         ("attr_scale", lambda: plot_attributes(y, p, scale="logits"), "scale must be"),

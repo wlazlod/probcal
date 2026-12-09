@@ -134,7 +134,7 @@ def main() -> None:
         "murphy.png",
     )
 
-    corp = corp_reliability(y, scores, n_resamples=200)
+    corp = corp_reliability(y, scores, n_boot=200)
     save(plot_corp(corp, scale="logit"), "corp.png")
     save(plot_mcb_dsc(sel.report_), "mcb_dsc.png")
 

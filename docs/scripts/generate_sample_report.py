@@ -45,7 +45,7 @@ def thumbnail(y: np.ndarray, p: np.ndarray, path: Path) -> None:
     is a reconstruction, not a screenshot, so it carries no version string or
     timestamp it would have to be kept in sync with.
     """
-    corp = corp_reliability(y, p, n_resamples=N_BOOT, random_state=SEED)
+    corp = corp_reliability(y, p, n_boot=N_BOOT, random_state=SEED)
 
     fig = plt.figure(figsize=(7.5, 8.2))
     grid = fig.add_gridspec(2, 1, height_ratios=[1.0, 3.0], hspace=0.32)
@@ -85,7 +85,7 @@ def main() -> None:
         by=scenario.segments,
         title=TITLE,
         n_boot=N_BOOT,
-        seed=SEED,
+        random_state=SEED,
         path=html_path,
     )
     print(f"wrote {html_path}")

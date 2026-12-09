@@ -145,7 +145,8 @@ def murphy_decomposition(
         If ``True`` (default ``False``), apply the Ferro & Fricker (2012)
         within-bin variance correction to the reliability and resolution terms.
         The variance uses each bin's effective count ``sum_b(w)**2 /
-        sum_b(w**2)`` (see :mod:`probcal.metrics._common`; the raw count for
+        sum_b(w**2)`` (see ``docs/concepts/metrics.md#sample-weights``; the raw
+        count for
         unit weights).
     sample_weight : array_like or None, keyword-only
         Optional positive weights, same length as ``y``.

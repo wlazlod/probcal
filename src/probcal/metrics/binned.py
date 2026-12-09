@@ -3,7 +3,7 @@
 Pathologies (binning sensitivity, finite-sample bias, HL power issues) are
 documented in ``docs/concepts/metrics.md``. None of these are selection
 criteria; the Hosmer–Lemeshow test is report-only. Sample weights follow the
-package convention in :mod:`probcal.metrics._common` (relative weights;
+package convention in ``docs/concepts/metrics.md#sample-weights`` (relative weights;
 per-bin variances from the weights themselves wherever a sample size
 enters).
 """

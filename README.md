@@ -18,7 +18,7 @@ not produce:
   corner.
 - **An auditable offset stage.** A central-tendency adjustment is a
   `LogitOffset` object, not a refit: `audit_report()` records the mean before
-  and after, the guardrails before and after, a timestamp, and a fingerprint.
+  and after, the guardrails before and after, and a timestamp.
 - **Per-grade regulatory backtests.** `binomial_grade_test` and
   `jeffreys_grade_test` give the traffic-light table per rating grade, and
   `jeffreys_upper_bands` turns the same posteriors into a masterscale.
@@ -109,7 +109,7 @@ BBQ, ENIR, Venn–Abers IVAP and CVAP, spline, segmented) and the nested-CV
 `CalibratorSelector` are in the
 [calibrator catalog](https://wlazlod.github.io/probcal/guide/choosing/),
 with monotonicity, inverses, data appetite, and fit cost per row. The
-47-symbol metric catalog, with which metrics are safe to select on, is in
+metric catalog, with which metrics are safe to select on, is in
 [Metrics and tests](https://wlazlod.github.io/probcal/concepts/metrics/).
 
 ## Serialization

@@ -8,7 +8,7 @@ Pure numpy + stdlib. Special functions are hand-rolled (continued fractions, ser
 import math
 import warnings
 from collections.abc import Callable, Iterator, Sequence
-from typing import NamedTuple
+from typing import NamedTuple, overload
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
@@ -22,7 +22,11 @@ _CF_MAX_ITER = 500
 # ------------------------------------------------------------------ logit / expit
 
 
-def logit(p: object) -> np.ndarray:
+@overload
+def logit(p: float) -> np.float64: ...  # type: ignore[overload-overlap]
+@overload
+def logit(p: object) -> np.ndarray: ...
+def logit(p: object) -> np.ndarray | np.float64:
     """Log-odds of ``p``, clipped to keep the output finite.
 
     Parameters
@@ -32,8 +36,9 @@ def logit(p: object) -> np.ndarray:
 
     Returns
     -------
-    numpy.ndarray
-        ``log(p / (1 - p))`` elementwise.
+    numpy.ndarray or numpy.float64
+        ``log(p / (1 - p))`` elementwise, with the shape of ``p``; a scalar
+        ``p`` gives a numpy scalar.
     """
     arr = np.clip(np.asarray(p, dtype=np.float64), EPS, 1.0 - EPS)
     return np.log(arr) - np.log1p(-arr)

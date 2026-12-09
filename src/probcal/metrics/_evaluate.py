@@ -135,7 +135,7 @@ def evaluate(
     sample_weight : array_like or None
         Positive observation weights (resampled together with the
         observations); see the weight convention in
-        :mod:`probcal.metrics._common`.
+        ``docs/concepts/metrics.md#sample-weights``.
     n_boot : int
         Case-resampling bootstrap replicates (percentile CIs at 2.5/97.5).
         ``0`` skips the bootstrap: point estimates only, CI bounds ``nan``.

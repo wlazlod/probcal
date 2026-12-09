@@ -11,7 +11,11 @@ table that answers the operational question: *which of these may I select a cali
 which are for reporting only?* The short answer, argued in detail below: select on log loss
 (default) or Brier; report the ECE family and ICI; never select on ECE or Hosmer–Lemeshow.
 
-All metrics share the signature `metric(y, p, *, sample_weight=None, **kw)`, and
+Metrics share the signature `metric(y, p, *, sample_weight=None, **kw)`, with the
+per-grade tests taking `grades` as a third positional argument. The exceptions: `skce` and
+`skce_test` take no `sample_weight`; `jeffreys_upper_bands(y, p, grades)` takes none
+either; `pluto_tasche(grade_n, grade_d)` reads per-grade counts; and
+`pluto_tasche_from_arrays(grades, y, *, sample_weight=None)` puts the grades first.
 `evaluate(y, p)` assembles everything into a `MetricReport` with seeded bootstrap percentile
 confidence intervals.
 

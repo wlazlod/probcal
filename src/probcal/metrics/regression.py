@@ -2,7 +2,7 @@
 
 The Cox (1958) framework; lineage through Miller, Hui & Tierney (1991).
 Theory: ``docs/concepts/metrics.md``. Sample weights follow the package
-convention in :mod:`probcal.metrics._common`.
+convention in ``docs/concepts/metrics.md#sample-weights``.
 """
 
 import math
@@ -149,7 +149,7 @@ def calibration_test(
     given, and the weighted LR statistic -- distributed under calibration as
     a weighted sum of ``chi2_1`` variables, not as ``chi2_2`` -- is referred
     to a second-order Rao-Scott corrected chi-square
-    (:func:`probcal.metrics._common.rao_scott`; the design effects use the
+    (``docs/concepts/metrics.md#sample-weights``; the design effects use the
     exact null variance ``sum(w**2 p (1 - p) x x')`` of the weighted score).
     The test is invariant to rescaling the weights, and unit (or constant)
     weights give the plain 2-df likelihood-ratio test.

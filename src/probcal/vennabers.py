@@ -37,6 +37,14 @@ def _csd_sweep(c: np.ndarray, z: np.ndarray, dy: float) -> np.ndarray:
     through helpers over ``c``/``z``: the arithmetic is identical (bit for bit),
     but the sweep runs ~6x faster at n = 100,000.
     """
+    start = np.concatenate([[True], c[1:] != c[:-1]])
+    if not start.all():
+        # A weight absorbed by the cumulative sum (c does not advance) makes a
+        # zero-width step. Such a point merges into its predecessor: the sweep
+        # runs on the last index of each run of equal ``c``, and every position
+        # in a run takes its run's value.
+        keep = np.concatenate([start[1:], [True]])
+        return _csd_sweep(c[keep], z[keep], dy)[np.cumsum(start) - 1]
     cl = c.tolist()
     zl = z.tolist()
     n = len(cl) - 1

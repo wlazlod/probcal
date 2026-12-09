@@ -1,6 +1,7 @@
 """Tests for probcal.vennabers: IVAP and CVAP."""
 
 import numpy as np
+import pytest
 
 from probcal.vennabers import CrossVennAbersCalibrator, VennAbersCalibrator
 
@@ -61,3 +62,15 @@ def test_cvap_public_state() -> None:
     cal = CrossVennAbersCalibrator(cv=3).fit(*_sample(300))
     assert len(cal.ivaps_) == 3
     assert set(cal.to_dict()["state"]) == {"ivaps_"}
+
+
+@pytest.mark.parametrize("cls", [VennAbersCalibrator, CrossVennAbersCalibrator])
+def test_weight_absorbed_by_cumulative_sum(cls: type) -> None:
+    # Regression: a weight lost in the cumulative sum made a zero-width step
+    # and the hull sweep divided by zero.
+    rng = np.random.default_rng(1)
+    p = np.r_[0.1, 0.2, rng.uniform(0.3, 0.9, 40)]
+    y = np.r_[0.0, 1.0, (rng.random(40) < p[2:]).astype(float)]
+    w = np.r_[1e8, 1e-9, np.ones(40)]
+    out = cls().fit(p, y, sample_weight=w).predict_proba(p)
+    assert np.all(np.isfinite(out)) and np.all((out >= 0) & (out <= 1))

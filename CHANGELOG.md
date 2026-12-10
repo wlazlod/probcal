@@ -7,6 +7,25 @@ Each release opens with a short summary; the itemized entries sit under *Details
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-10
+
+Compatibility with scikit-learn 1.10, and the first PyPI release carrying the 0.4.2 changes:
+0.4.2 was tagged but never published to PyPI because its release checks failed on
+scikit-learn 1.10, released the same day. Upgrading from 0.4.1 brings everything listed under
+0.4.2. The package code is identical to 0.4.2.
+
+<details markdown="1">
+<summary>Details</summary>
+
+### Changed
+
+- With sklearn metadata routing enabled, `sklearn.CalibratedClassifier` leaves an undeclared
+  `sample_weight` request on the base estimator to scikit-learn: from scikit-learn 1.10 the
+  weights are routed to the base estimator's fits by default; earlier versions raise
+  `UnsetMetadataPassedError`. The test suite and the sklearn guide cover both.
+
+</details>
+
 ## [0.4.2] - 2026-12-09
 
 A fix-and-consistency release. `reliability_smooth` and `validation_report` no longer crash on
@@ -848,7 +867,8 @@ First public release on PyPI: thirteen binary calibrators from Platt to Venn–A
 
 </details>
 
-[Unreleased]: https://github.com/wlazlod/probcal/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/wlazlod/probcal/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/wlazlod/probcal/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/wlazlod/probcal/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/wlazlod/probcal/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/wlazlod/probcal/compare/v0.3.5...v0.4.0
